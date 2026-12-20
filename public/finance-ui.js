@@ -5,7 +5,8 @@ function walletPage() {
   const f = data.finance,
     w = f.wallet;
   return (
-    head("Withdrawals", "Read-only records · Payments are paused.") +
+    head("Payments", "Support a verified channel or check your withdrawals.") +
+    supportUI() +
     '<div class="walletHero"><div><p>Account balance</p><b>' +
     rupees(w.available) +
     "</b><small>₹" +

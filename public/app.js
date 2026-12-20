@@ -90,7 +90,7 @@ const date = (n) =>
 const person = (id) =>
   data.people.find((x) => x.id === id) || { name: "Guest", pic: 68 };
 const avatar = (u, c = "") =>
-  `<img class="avatar ${c}" src="/media/a${u.pic || 68}.jpg" alt="">`;
+  `<img class="avatar ${c}" src="${u.photo || "/media/a" + (u.pic || 68) + ".jpg"}" alt="">`;
 const room = (id) => data.rooms.find((r) => r.id === id),
   stream = (id) => data.streams.find((v) => v.id === id);
 const match = (...vals) =>
@@ -396,7 +396,11 @@ function render() {
     .map(([name, icon]) =>
       icon
         ? go(
-            (name === "Revenue" ? "Earn" : name) +
+            (name === "Revenue"
+              ? "Earn"
+              : name === "Withdrawals"
+                ? "Payments"
+                : name) +
               (name === "Live streams"
                 ? "<em>" + data.streams.length + "</em>"
                 : ""),
@@ -408,8 +412,8 @@ function render() {
     )
     .join("");
   app.innerHTML = `<aside>${logo}${menu}<div class="spacer"></div>${view === "public" ? whatsapp() : btn("Back to site", "public", "", "nav", "arrow-left") + btn("Sign out", "logout", "", "nav", "log-out")}</aside>
- <header>${btn("", "menu", "", "mob", "menu")}<div class="search">${i("search")}<input id="search" aria-label="Search" placeholder="${view === "public" ? "Search streams, tournaments, creators..." : "Search this workspace"}" value="${E(q)}"><kbd>/</kbd></div>
- <div class="right"></div>${view === "public" ? btn("Creator Studio", "nav", "Creator studio", "btn soft desktop", "video") : tag(view === "staff" ? "Staff desk" : view === "owner" ? "Owner console" : "Creator Studio")}
+ <header><img class="apmark" src="/arena.png" alt="ArenaPass">${btn("", "menu", "", "mob", "menu")}<div class="search">${i("search")}<input id="search" aria-label="Search" placeholder="${view === "public" ? "Search streams, tournaments, creators..." : "Search this workspace"}" value="${E(q)}"><kbd>/</kbd></div>
+ <div class="right"></div><button class="circle" type="button" aria-label="Switch light or dark theme" data-a="lights">◐</button>${view === "public" ? btn("Creator Studio", "nav", "Creator studio", "btn soft desktop", "video") : tag(view === "staff" ? "Staff desk" : view === "owner" ? "Owner console" : "Creator Studio")}
  ${data.streak ? go(rupees(data.finance.wallet.available), "Withdrawals", "creditChip") + btn("🔥 " + data.streak.count, "streakInfo", "", "dailyChip") : ""}
  ${btn("", "bell", "", "circle " + (unread() ? "unread" : ""), "bell")}
  ${me ? btn(avatar(me) + "<span>" + E(me.name) + "</span>" + i("chevron-down"), "account", "", "profile row") : btn("Sign in", "login", "", "btn primary", "user")}</header>
@@ -530,10 +534,13 @@ function membershipButton(id) {
   const active = data.memberships?.some(
     (m) => m.user === me?.id && m.creator === id && m.until > Date.now(),
   );
-  return active ? tag("Member") : "";
+  return ["owner", "creator"].includes(person(id).role)
+    ? (active ? tag("Member") : "") +
+        btn("Membership · Superchat", "supportHost", id, "btn soft")
+    : "";
 }
 function creatorCard(c) {
-  return `<div class="panel"><div class="row">${avatar(c)}<div><b>${E(c.name)} ${c.role === "creator" ? i("badge-check", "verified") : ""} ${c.loyal ? tag("Loyalty") : ""}</b><br><small>${E(c.bio || "")}<br>${c.followers} followers · ArenaPass</small></div></div><br><div class="controls">${btn("View channel", "creator", c.id)}${c.id === me?.id ? "" : btn(follows(c) ? "Following" : "Follow", "follow", c.id, "btn soft")}${c.id !== me?.id ? membershipButton(c.id) : ""}</div></div>`;
+  return `<div class="panel"><div class="row">${avatar(c)}<div><b>${E(c.name)} ${c.role === "creator" ? i("badge-check", "verified") : ""} ${c.loyal ? tag("Loyalty") : ""}</b><br><small>${E(c.bio || "")}<br>${c.followers} followers · ArenaPass</small></div></div><br><div class="controls">${btn("View channel", "creator", c.id)}${c.id === me?.id ? "" : btn(follows(c) ? "Following" : "Follow", "follow", c.id, "btn soft")}${me && c.id !== me.id && ["owner", "creator"].includes(c.role) ? supportForms(c) : ""}</div></div>`;
 }
 function videos() {
   const { channel, videos } = data.config;
@@ -876,10 +883,10 @@ function logList() {
       .join("") || empty("No activity yet.")
   );
 }
-function review() {
+function review(only) {
   return (
     data.users
-      .filter((u) => u.status || u.role === "creator")
+      .filter((u) => (only ? u.id === only : u.status || u.role === "creator"))
       .sort(
         (a, b) =>
           Number(b.status === "Pending") - Number(a.status === "Pending") ||
@@ -1285,7 +1292,7 @@ function watchNow(v) {
     r = data.rooms.find((t) => t.host === v.host && t.status === "Open");
   pop(
     v.title,
-    `<div class="watch"><div><div class="controls watchbar">${btn("Portrait", "orientation")}${btn("Theater", "cinema")}${btn("Reload", "reload")}</div>${player(v.video)}${line(E(c.name), '<span id="count">' + v.viewers + "</span> watching on ArenaPass", c.id === me?.id ? btn("Stop live", "end", v.id, "btn primary") : btn(follows(c) ? "Following" : "Follow", "follow", c.id, "btn soft"))}${c.id !== me?.id ? membershipButton(c.id) : ""}${r ? line(E(r.title), E(r.game), btn("Register", "room", r.id)) : ""}${v.sample ? hint("Recorded clip") : ""}</div><div class="stack"><div class="between"><h3>Live chat</h3><span id="modeChat"></span></div><div id="pinned"></div><div class="comments"></div>${me ? form("chat", field("ArenaPass only", "message", "", "text", 'required maxlength="240" placeholder="Send a message"'), "Send", v.id) : btn("Sign in to chat", "login", "", "btn primary")}</div></div>`,
+    `<div class="watch"><div><div class="controls watchbar">${btn("Portrait", "orientation")}${btn("Theater", "cinema")}${btn("Reload", "reload")}</div>${player(v.video)}${line(E(c.name), '<span id="count">' + v.viewers + "</span> watching on ArenaPass", c.id === me?.id ? btn("Stop live", "end", v.id, "btn primary") : btn(follows(c) ? "Following" : "Follow", "follow", c.id, "btn soft"))}${me && c.id !== me.id && ["owner", "creator"].includes(c.role) ? supportForms(c) : ""}${r ? line(E(r.title), E(r.game), btn("Register", "room", r.id)) : ""}${v.sample ? hint("Recorded clip") : ""}</div><div class="stack"><div class="between"><h3>Live chat</h3><span id="modeChat"></span></div><div id="pinned"></div><div class="comments"></div>${me ? form("chat", field("ArenaPass only", "message", "", "text", 'required maxlength="240" placeholder="Send a message"'), "Send", v.id) : btn("Sign in to chat", "login", "", "btn primary")}</div></div>`,
     true,
   );
   if (v.format === "Portrait") {
@@ -1366,22 +1373,35 @@ document.addEventListener("submit", async (e) => {
   )
     return;
   const act = a === "chat" && b.amount && b.amount !== "Off" ? "tip" : a;
-  if (
-    act === "tip" &&
-    !confirm("Simulate a non-refundable Superchat? No real money is sent.")
-  )
-    return;
   if (a === "playerInfo") return checkout(b);
   if (a === "join") Object.assign(b, draft);
   const submit = f.querySelector("button:not([type=button])");
   submit.disabled = true;
   try {
+    if (a === "profile" && f.querySelector("#photo")?.files[0])
+      b.photo = await squarePhoto(f.querySelector("#photo").files[0]);
     if (b.file instanceof File) {
       if (mic?.state === "recording")
         throw Error("Stop recording before sending");
       b.file = b.file.size ? await resize(b.file) : voice;
     }
+    if (
+      ["membership", "tip"].includes(act) &&
+      !confirm("Spend ₹" + b.amount + " from support funds?")
+    )
+      return;
     await api(act, b);
+    if (a === "deposit")
+      return done("Reference sent to owner for verification");
+    if (a === "membership" || a === "tip") {
+      if (watch && $(".comments")) {
+        refreshChat();
+        f.reset();
+        toast("Support sent");
+        return;
+      }
+      return done("Support sent");
+    }
     if (a === "campaign") return done("Request sent for review. No charge.");
     if (a === "roomChat") return openTalk(b.id);
     if (a === "reply") {
@@ -1426,7 +1446,7 @@ document.addEventListener("submit", async (e) => {
       return done("Report received. Track replies in Contact.");
     if (a === "apply") {
       navigate("Apply");
-      return toast("Application sent to owner");
+      return toast("Application sent for review");
     }
     if (a === "support") {
       filter = "Active";
@@ -1487,6 +1507,24 @@ document.addEventListener("click", async (e) => {
   const { a, key: k } = target.dataset;
   try {
     switch (a) {
+      case "lights":
+        localStorage.apMode = document.documentElement.dataset.mode =
+          document.documentElement.dataset.mode === "dark" ? "light" : "dark";
+        return;
+      case "fundDecision":
+        if (
+          confirm(
+            "Confirm this decision? Approve only after matching the UTR, amount and sender in your bank.",
+          )
+        ) {
+          const [id, status] = k.split(":");
+          await api("depositReview", { id, status });
+          render();
+        }
+        return;
+      case "supportHost":
+        if (!me) return auth();
+        return pop("Support " + person(k).name, supportForms(person(k)));
       case "menu":
         return $("aside").classList.toggle("open");
       case "public":

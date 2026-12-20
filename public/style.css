@@ -125,7 +125,7 @@ p {
   padding: 11px 17px;
   border-radius: 10px;
   border: 1px solid var(--line);
-  background: white;
+  background: var(--surface, white);
 }
 .btn:hover {
   background: #f1efff;
@@ -159,7 +159,7 @@ aside {
   position: fixed;
   inset: 0 auto 0 0;
   width: var(--side);
-  background: white;
+  background: var(--surface, white);
   display: flex;
   flex-direction: column;
   z-index: 5;
@@ -260,7 +260,7 @@ header {
   height: 76px;
   position: sticky;
   top: 0;
-  background: white;
+  background: var(--surface, white);
   border-bottom: 1px solid var(--line);
   padding: 0 3%;
   z-index: 3;
@@ -292,7 +292,7 @@ header {
 }
 .search kbd {
   border: 1px solid #dedfe8;
-  background: white;
+  background: var(--surface, white);
   border-radius: 5px;
   padding: 0 7px;
 }
@@ -460,7 +460,7 @@ main {
   border-radius: 10px;
 }
 .dots .active {
-  background: white;
+  background: var(--surface, white);
   width: 24px;
 }
 .arrows button {
@@ -497,7 +497,7 @@ main {
 .card,
 .panel,
 .stat {
-  background: white;
+  background: var(--surface, white);
   border: 1px solid var(--line);
   border-radius: 16px;
   min-width: 0;
@@ -546,7 +546,7 @@ main {
   content: "";
   width: 6px;
   height: 6px;
-  background: white;
+  background: var(--surface, white);
   border-radius: 50%;
 }
 .views {
@@ -695,7 +695,7 @@ main {
   grid-column: 1/-1;
   text-align: center;
   padding: 35px;
-  background: white;
+  background: var(--surface, white);
   border: 1px dashed #ccd0dd;
   color: #717388;
 }
@@ -739,7 +739,7 @@ select {
   padding: 11px 12px;
   min-width: 0;
   width: 100%;
-  background: white;
+  background: var(--surface, white);
   font-weight: 420;
 }
 textarea {
@@ -765,7 +765,7 @@ dialog.wide {
   position: sticky;
   top: 0;
   z-index: 1;
-  background: white;
+  background: var(--surface, white);
   padding: 19px 22px;
   border-bottom: 1px solid var(--line);
 }
@@ -1130,7 +1130,7 @@ dialog.wide {
   letter-spacing: 1px;
 }
 .walletHero .btn {
-  background: white;
+  background: var(--surface, white);
   color: #4e2ab4;
 }
 .pointsHero {
@@ -1157,7 +1157,7 @@ dialog.wide {
   color: #a82d43;
 }
 .ytbar {
-  background: white;
+  background: var(--surface, white);
   border: 1px solid var(--line);
   padding: 15px;
   border-radius: 15px;
@@ -1295,7 +1295,7 @@ dialog.wide {
   width: 100%;
 }
 .meter {
-  background: white;
+  background: var(--surface, white);
   border: 1px solid var(--line);
   padding: 16px;
   border-radius: 13px;
@@ -1307,7 +1307,7 @@ dialog.wide {
   filter: brightness(0.3) grayscale(1);
 }
 .sponsor {
-  background: white;
+  background: var(--surface, white);
   border-radius: 16px;
   padding: 14px;
 }
@@ -1656,7 +1656,7 @@ details summary {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .apMember input {
-  background: white;
+  background: var(--surface, white);
   min-width: 0;
 }
 .apPlayer {
@@ -2025,4 +2025,177 @@ dialog.shorts {
     max-height: 52px;
     overflow: auto;
   }
+}
+:root {
+  --surface: #fff;
+  --glow: #7651ff14;
+}
+html[data-mode="dark"] {
+  color-scheme: dark;
+  --surface: #191d30;
+  --ink: #f4f4ff;
+  --light: #0e1020;
+  --gray: #b9bfd8;
+  --line: #333952;
+  --lav: #332b58;
+  --purple: #b39aff;
+  --glow: #946aff22;
+}
+body {
+  background:
+    radial-gradient(ellipse at 86% 0, var(--glow), transparent 54%),
+    var(--light);
+  background-attachment: fixed;
+}
+.apmark {
+  width: 32px;
+  border-radius: 10px;
+  box-shadow: 0 5px 12px #6442ea40;
+}
+.panel,
+.card,
+.stat {
+  box-shadow:
+    inset 0 1px #ffffff20,
+    0 2px 2px #17102b08,
+    0 12px 32px #28205809;
+}
+.card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 12px 28px #6442ea22;
+}
+.btn.primary,
+.walletHero {
+  background: linear-gradient(115deg, #4924c4, #7447f1);
+  color: white;
+  box-shadow:
+    inset 0 1px 2px #ffffff55,
+    0 5px 14px #4a21cf26;
+}
+.walletHero {
+  background:
+    radial-gradient(circle at 72% -50%, #986cff, transparent 45%),
+    linear-gradient(117deg, #22174f, #5634c4);
+}
+summary {
+  cursor: pointer;
+  font-weight: 700;
+  color: var(--purple);
+  padding: 10px 0;
+}
+.support46 {
+  padding: 14px;
+  border-radius: 15px;
+  background: var(--light);
+}
+.comments p {
+  position: relative;
+  padding-right: 36px;
+  overflow-wrap: anywhere;
+}
+.comments .dots46,
+.dots46 {
+  position: absolute;
+  right: 0;
+  top: 0;
+  color: #111 !important;
+  background: #fff;
+  border-radius: 20px;
+  padding: 3px 6px;
+}
+[data-a="pin"] {
+  margin-left: 9px;
+}
+[data-a="lights"] {
+  font-size: 22px;
+  flex-shrink: 0;
+}
+[data-mode="dark"]
+  :is(
+    dialog,
+    header,
+    aside,
+    .panel,
+    .card,
+    .stat,
+    .dialogHead,
+    .btn:not(.primary),
+    .comments,
+    input,
+    textarea,
+    select,
+    .circle,
+    .normal,
+    .normal b
+  ) {
+  background-color: var(--surface);
+  color: var(--ink);
+}
+[data-mode="dark"] .green {
+  color: #54e5a1;
+}
+[data-mode="dark"] .channelMod b {
+  color: #7ebfff;
+}
+[data-mode="dark"] .brand {
+  color: white;
+}
+[data-mode="dark"] .dots46 {
+  background: white;
+}
+@media (max-width: 700px) {
+  header {
+    gap: 5px !important;
+    padding-inline: 7px !important;
+  }
+  header .apmark {
+    width: 23px;
+  }
+  header .search {
+    min-width: 0;
+    flex: 1;
+  }
+  header .circle {
+    width: 31px;
+    height: 31px;
+  }
+}
+html[data-mode="dark"] body {
+  --purple: #b79eff;
+  --gray: #bdc5dd;
+}
+[data-mode="dark"] .nav:not(.on),
+[data-mode="dark"] .empty {
+  color: #c2cce6;
+}
+[data-mode="dark"] .nav.on,
+[data-mode="dark"] .btn.soft {
+  background: #352b5a;
+  color: #dfd5ff;
+}
+[data-mode="dark"] .hint {
+  background: #282348;
+  color: #e4dcff;
+}
+[data-mode="dark"] .nav:hover {
+  background: #302956;
+}
+[data-mode="dark"] .search input {
+  background: transparent;
+}
+[data-mode="dark"] .tag {
+  background: #332b58;
+  color: #ebe4ff;
+}
+[data-mode="dark"] .green b {
+  color: #60eaac;
+}
+[data-mode="dark"] .normal b {
+  color: white;
+}
+[data-mode="dark"] summary {
+  color: #c8b5ff;
+}
+.panel:has(+ .panel) {
+  margin-bottom: 8px;
 }

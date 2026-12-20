@@ -25,6 +25,7 @@ const proc = spawn(
       PAYTM_MODE: "staging",
       RESEND_API_KEY: "",
       PORT: "0",
+      ARENA_UPI: "test@bank",
       OWNER_PASSWORD: "ExampleTestOwner!",
       YOUTUBE_API_KEY: "",
     },
@@ -157,6 +158,58 @@ async function main() {
     },
   };
   assert.equal(F.wallet(old, uid).available, 1000);
+  const dep = (await app("m", "deposit", { amount: 100, ref: "123456789012" }))
+    .deposits[0];
+  const decision = { id: dep.id, status: "Confirmed" };
+  await app("m", "depositReview", decision, 403);
+  await call("o", "admin", "depositReview", decision);
+  await call("o", "admin", "depositReview", decision, 400);
+  assert.equal(
+    (await app("m", "membership", { id: "host", amount: 59 })).supportFunds,
+    41,
+  );
+  const sid = (
+    await app("o", "stream", {
+      title: "Support",
+      game: "Free Fire",
+      url: "https://youtube.com/live/abcdefghijk",
+    })
+  ).streams[0].id;
+  assert.equal(
+    (await app("m", "tip", { id: sid, amount: 20, message: "Hello" }))
+      .supportFunds,
+    21,
+  );
+  await app("m", "tip", { id: sid, amount: 50, message: "No" }, 400);
+  for (const name of ["agent", "other"]) {
+    const creds = {
+      name,
+      email: name + "@test.test",
+      password: "TestAgentPassword",
+    };
+    await call("o", "admin", "staffAccount", creds);
+    await app(name, "login", creds);
+  }
+  await app("m", "apply", {
+    channel: "https://www.youtube.com/@sample",
+    video: "https://youtube.com/watch?v=abcdefghijk",
+    subs: 5100,
+    mobile: "9000000000",
+    proof: "on",
+  });
+  const who = (await call("agent", "staff", "state")).users.length
+    ? "agent"
+    : "other";
+  const peer = who === "agent" ? "other" : "agent";
+  const review = { id: uid, status: "Approved" };
+  assert.equal((await call(peer, "staff", "state")).users.length, 0);
+  await call(peer, "staff", "review", review, 400);
+  assert(
+    (await call(who, "staff", "review", review)).tasks.some(
+      (t) => t.kind === "channel" && t.state === "Done",
+    ),
+  );
+  console.log("PASS support ledger, replay, staff review and isolation");
   console.log(
     "PASS zero startup, credit exclusion, payment pause, referrer, publishing permissions, moderation isolation, stop live and promotion deduplication",
   );

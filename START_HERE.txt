@@ -1,31 +1,13 @@
-ArenaPass 4.4 — Start here
-=========================
-1. Extract the full ZIP. Do not run files from inside the ZIP.
-2. Install Node.js 24 or newer (nodejs.org) if needed.
-3. Double-click Start-Windows.cmd. Leave the terminal open.
-4. The website opens in your browser. If it does not, copy the
-   User dashboard link shown in the terminal.
+ArenaPass 4.6 | Test with Node 24+
+Open this folder in VS Code. Run npm ci, npm test and npm start.
+The previous 4.5 notes in README describe the base version. These changes take priority.
 
-In VS Code: open the folder containing package.json and server.js,
-choose Terminal > New Terminal, then type npm run dev.
-For provider tests run npm.cmd ci --ignore-scripts and npm.cmd test first.
-Read ArenaPass_Go_Live.md for private GitHub and Render setup.
+Upgrade a GitHub clone
+Back up your persistent SQLite data first. Check git status and save any local edits.
+Copy public, lib, server.js, games.json, package.json, package-lock.json and all test*.cjs files into the root of the clone. Merge directories and replace matching files after reviewing any custom edits. Preserve .git, .env and databases.
+Run npm ci and npm test. Stage only those paths. Check git diff --cached --stat before committing. Never publish keys, .env or SQLite files.
 
-Port 3000 busy? ArenaPass automatically selects an available port.
-Use the actual links printed in the terminal instead of guessing.
-
-Owner: open the Owner dashboard link printed in the terminal.
-Owner ID: owner
-Password: generated and printed when a new database is created.
-Keep it private. To reset, stop the server and run:
-node server.js --reset-owner
-Then restart the server.
-
-Creator test login: sona@example.test / CreatorDemo24!
-User: create a new test account on the user dashboard.
-
-Press Ctrl+C in the running terminal to stop the server.
-
-The platform is a local development demo. Payments, points and
-memberships are simulated, not real money. Read README.md for
-YouTube API key setup, live broadcasts and staff setup.
+On Render keep ARENA_URL set to the public HTTPS origin without a trailing slash. Keep existing persistent disk path. Keep ARENA_TEST_FIXTURES unset.
+STREAK_FROM should use a verified sender. Check DNS and delivery logs at Resend.
+ARENA_UPI is optional and visible to signed-in users. Leave unset during public testing. For an isolated local test use ARENA_UPI=test@bank in .env, restart, submit a fictional 12-digit reference without sending money and confirm it only in a disposable local database from /admin > Finance. Use separate browser sessions. Never approve based on a reference alone. No Paytm, automatic payment verification or cash withdrawals. Support balance only works on ArenaPass, with 30-day memberships and live Superchats. Host credits use the existing 70% share. Reconcile old test balances separately before any launch.
+Staff > My tasks > Open to manually verify channel links, subscriber count and proof. Owner can also review at /admin > Verification. These decisions grant ArenaPass creator status only.

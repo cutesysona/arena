@@ -252,6 +252,7 @@ function snapshot(u, scope) {
       id: v.id,
       name: v.name,
       pic: v.pic,
+      photo: v.photo,
       bio: v.bio,
       role: v.role,
       loyal: Arena.stats(s, v).loyal,
@@ -407,7 +408,40 @@ function snapshot(u, scope) {
       (m) => own || m.user === u?.id || m.creator === u?.id,
     ),
     month: month(),
-    users: own ? s.users.map(safe) : [],
+    users: own
+      ? s.users.map(safe)
+      : worker
+        ? s.users
+            .filter(
+              (v) =>
+                v.status === "Pending" &&
+                s.tasks.some(
+                  (t) =>
+                    t.worker === u.id &&
+                    t.kind === "channel" &&
+                    t.link === v.id,
+                ),
+            )
+            .map(
+              ({ id, name, email, mobile, channel, promo, subs, status }) => ({
+                id,
+                name,
+                email,
+                mobile,
+                channel,
+                promo,
+                subs,
+                status,
+                ...Arena.stats(
+                  s,
+                  s.users.find((v) => v.id === id),
+                ),
+              }),
+            )
+        : [],
+    supportFunds: u?.funds || 0,
+    upi: u && !worker ? process.env.ARENA_UPI || "" : "",
+    deposits: (s.deposits || []).filter((d) => own || d.user === u?.id),
     logs: own ? s.logs : [],
     tickets: s.tickets.filter(
       (t) =>
@@ -608,6 +642,8 @@ function act(b, u, session, res, state = currentState()) {
         "winner",
         "roomChat",
         "requestInfo",
+        "review",
+        "profile",
         "work",
       ].includes(a),
       "Use staff desk",
@@ -621,7 +657,71 @@ function act(b, u, session, res, state = currentState()) {
     log(a);
     return null;
   }
+  if (a === "deposit") {
+    check(process.env.ARENA_UPI && u.role !== "staff", "Funding unavailable");
+    const ref = str("ref", 12),
+      amount = num("amount", 1, 10000);
+    s.deposits ??= [];
+    check(
+      /^\d{12}$/.test(ref) &&
+        !s.deposits.some((d) => d.ref === ref && d.status !== "Rejected"),
+      "Use a new 12-digit UPI reference",
+    );
+    check(
+      s.deposits.filter((d) => d.user === u.id && d.status === "Pending")
+        .length < 3,
+      "Wait for deposit review",
+    );
+    s.deposits.unshift({
+      id: id(),
+      user: u.id,
+      ref,
+      amount,
+      time: now(),
+      status: "Pending",
+    });
+    s.notices.unshift({
+      to: "host",
+      message: "Check incoming UPI transfer in Finance",
+      time: now(),
+    });
+    log(a);
+    return u;
+  }
+  if (a === "depositReview") {
+    check(owner);
+    const d = find(s.deposits || []);
+    check(
+      d.status === "Pending" && ["Confirmed", "Rejected"].includes(b.status),
+    );
+    const p = s.users.find((x) => x.id === d.user);
+    d.status = b.status;
+    d.reviewed = now();
+    if (d.status === "Confirmed") p.funds = (p.funds || 0) + d.amount;
+    s.notices.unshift({
+      to: p.id,
+      message: "Support funds ₹" + d.amount + " · " + d.status,
+      time: now(),
+    });
+    log("Deposit " + d.id + " " + d.status);
+    return u;
+  }
   if (live || process.env.ARENA_TEST_FIXTURES !== "1") {
+    if (["tip", "membership"].includes(a)) {
+      const recipient = a === "tip" ? find(s.streams).host : b.id;
+      check(
+        s.users.some(
+          (x) =>
+            x.id === recipient &&
+            !x.disabled &&
+            ["creator", "owner"].includes(x.role),
+        ),
+        "Choose a verified channel",
+      );
+      const price = num("amount", 1, 5000);
+      check((u.funds || 0) >= price, "Add support funds in Payments first");
+      u.funds -= price;
+    }
     check(
       ![
         "withdraw",
@@ -629,8 +729,7 @@ function act(b, u, session, res, state = currentState()) {
         "decision",
         "demoCredit",
         "revenue",
-        "tip",
-        "membership",
+
         "checkOrder",
         "redeem",
       ].includes(a) &&
@@ -704,7 +803,16 @@ function act(b, u, session, res, state = currentState()) {
     u.name = str("name", 30);
     u.mobile = str("mobile", 18, true);
     u.bio = str("bio", 160, true);
-    if (b.pic) {
+    if (b.photo) {
+      check(
+        typeof b.photo === "string" &&
+          b.photo.length < 90000 &&
+          /^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+=*$/.test(b.photo),
+        "Invalid photo",
+      );
+      u.photo = b.photo;
+    } else if (b.pic) {
+      delete u.photo;
       check([11, 32, 47, 53, 68].includes(+b.pic));
       u.pic = +b.pic;
     }
@@ -840,13 +948,13 @@ function act(b, u, session, res, state = currentState()) {
       s.notices.unshift({
         time: now(),
         to: v.host,
-        message: u.name + " sent a demo Superchat of ₹" + amount,
+        message: u.name + " sent a Superchat of ₹" + amount,
       });
       s.notices.unshift({
         time: now(),
         to: u.id,
         message:
-          "Demo Superchat sent to " + s.users.find((x) => x.id === v.host).name,
+          "Superchat sent to " + s.users.find((x) => x.id === v.host).name,
       });
     }
     s.chat.push({
@@ -880,12 +988,12 @@ function act(b, u, session, res, state = currentState()) {
     s.notices.unshift({
       time: now(),
       to: c.id,
-      message: u.name + " joined your demo membership",
+      message: u.name + " joined your membership",
     });
     s.notices.unshift({
       time: now(),
       to: u.id,
-      message: "Membership activated for " + c.name + " (30 days, demo)",
+      message: "Membership activated for " + c.name + " (30 days)",
     });
   } else if (a === "payout") {
     check(creator);
@@ -908,7 +1016,20 @@ function act(b, u, session, res, state = currentState()) {
       id,
     );
   } else {
-    check(owner);
+    check(
+      owner ||
+        (a === "review" &&
+          u.role === "staff" &&
+          ["Approved", "Rejected"].includes(b.status) &&
+          find(s.users).status === "Pending" &&
+          s.tasks.some(
+            (t) =>
+              t.kind === "channel" &&
+              t.link === b.id &&
+              t.worker === u.id &&
+              ["Assigned", "In progress"].includes(t.state),
+          )),
+    );
     if (a === "settings") {
       let channel = str("channel", 120, true)
         .replace(/^https:\/\/(www\.)?youtube.com\/channel\//, "")
@@ -1052,7 +1173,7 @@ const server = http.createServer(async (req, res) => {
           ? "/index.html"
           : path;
       if (
-        !/^\/(media\/)?[\w-]+\.(js|css|html|webp|jpg|ttf|woff2|mp4)$/.test(
+        !/^\/(media\/)?[\w-]+\.(js|css|html|png|webp|jpg|ttf|woff2|mp4)$/.test(
           file,
         ) ||
         !fs.existsSync("public" + file)
@@ -1070,6 +1191,7 @@ const server = http.createServer(async (req, res) => {
           ttf: "font/ttf",
           woff2: "font/woff2",
           jpg: "image/jpeg",
+          png: "image/png",
           webp: "image/webp",
         }[file.split(".").pop()],
       );

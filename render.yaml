@@ -18,7 +18,7 @@ services:
       - key: ARENA_DATA_DIR
         value: /var/data
       - key: ARENA_URL
-        value: https://arena.cutesysona.shop
+        value: https://arena-2q6f.onrender.com
       - key: OWNER_PASSWORD
         sync: false
       - key: PILOT_PASSWORD

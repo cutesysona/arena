@@ -15,7 +15,7 @@ function avatarPicker() {
           "</label>",
       )
       .join("") +
-    "</fieldset>"
+    '</fieldset><label>Upload your photo · JPG, PNG or WebP<input id="photo" type="file" accept="image/jpeg,image/png,image/webp"></label><img id="newFace" class="avatar" hidden alt="Photo preview">'
   );
 }
 function inviteBox() {
@@ -83,7 +83,7 @@ function chatLine(v, c, can) {
     E(c.message) +
     " " +
     (can ? btn(c.id === v.pin ? "Unpin" : "Pin", "pin", c.id, "plain") : "") +
-    (manage ? btn("•••", "manageChat", c.user, "plain") : "") +
+    (manage ? btn("•••", "manageChat", c.user, "plain dots46") : "") +
     "</p>"
   );
 }

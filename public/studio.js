@@ -905,7 +905,11 @@ function finances() {
   const rooms = data.rooms.filter((r) => r.fee && r.status !== "Cancelled"),
     pool = rooms.reduce((n, r) => n + r.players.length * r.size * r.fee, 0);
   return (
-    head("Finance", "Read-only activity · Payments paused.") +
+    head(
+      "Finance",
+      "Verify each reference and amount in your bank before confirming.",
+    ) +
+    depositsUI(true) +
     grid(
       stat("Recorded ad revenue", money(gross), "radio") +
         stat("Creator credits", money(share), "users") +
@@ -965,7 +969,10 @@ function finances() {
 }
 function applyPage() {
   return (
-    head("Creator verification", "Owner approval unlocks tournament hosting.") +
+    head(
+      "Creator verification",
+      "Reviewer approval unlocks tournament hosting.",
+    ) +
     grid(
       panel(
         "Eligibility",
@@ -983,7 +990,7 @@ function applyPage() {
         panel(
           "Channel details",
           me.status === "Pending"
-            ? line("Awaiting owner review", E(me.channel), tag("Pending"))
+            ? line("Awaiting review", E(me.channel), tag("Pending"))
             : form(
                 "apply",
                 field("Public YouTube channel", "channel", "", "url") +
@@ -1398,6 +1405,11 @@ function workBoard() {
         ? btn("Assign tasks", "assignTasks", "", "btn primary", "plus")
         : "",
     ) +
+    line(
+      "Pending tasks",
+      "All unfinished assignments",
+      tag(tasks.filter((t) => !["Done", "Cancelled"].includes(t.state)).length),
+    ) +
     '<div class="apScores">' +
     people
       .map((p) => {
@@ -1507,7 +1519,8 @@ function taskDialog(k) {
     t.worker ? E(person(t.worker).name) : "Waiting for staff",
     tag(t.state),
   );
-  if (t.kind === "ticket")
+  if (t.kind === "channel") html += active ? review(t.link) : tag(t.state);
+  else if (t.kind === "ticket")
     html += btn("Open conversation", "thread", t.link, "btn soft full");
   else if (t.kind)
     html +=
@@ -1531,6 +1544,7 @@ function taskDialog(k) {
       if (t.kind)
         html += hint(
           {
+            channel: "Check the channel and decide on the application",
             ticket: "Reply and resolve the ticket",
             receipt: "Check the receipt for the assigned slot",
             match: "Review the report and settle eligible results",
