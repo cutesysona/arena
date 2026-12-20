@@ -1,10 +1,10 @@
-# ArenaPass 4.7
+# ArenaPass 4.8
 
 A Node.js community server for testing without payments. This is an update of the 4.4 source. It does not connect to your existing server or automatically change its database.
 
 ## Run on Windows
 
-Extract the ZIP first. In VS Code choose File → Open Folder and select ArenaPass47. Open Terminal → New Terminal. Node.js 24 or later is required.
+Extract the ZIP first. In VS Code choose File → Open Folder and select ArenaPass48. Open Terminal → New Terminal. Node.js 24 or later is required.
 
 ```powershell
 node --version

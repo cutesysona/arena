@@ -284,7 +284,7 @@ function auth(register = false, owner = false) {
     ) +
     (owner
       ? ""
-      : `<br>${btn(register ? "Already registered? Sign in" : "New here? Create an account", register ? "login" : "register", "", "plain")}`);
+      : `<br>${btn(register ? "Already registered? Sign in" : "Don’t have an account? Create account", register ? "login" : "register", "", "plain")}`);
   if (owner)
     app.innerHTML = `<div class="login">${logo}${panel("Owner sign in", "<p>Private access for ArenaPass administrators.</p>" + html)}</div>`;
   else pop(register ? "Join ArenaPass" : "Welcome back", html);
@@ -716,6 +716,28 @@ function page() {
           "Browse match details, player slots and rules.",
           view !== "public" ? create() : "",
         ) +
+        (view !== "public" && data.drafts.length
+          ? panel(
+              "Private paid drafts",
+              data.drafts
+                .map((d) =>
+                  line(
+                    E(d.title) + " · " + money(d.fee) + " per player",
+                    E(d.game) +
+                      " · " +
+                      E(d.mode) +
+                      " · " +
+                      date(d.date) +
+                      " · " +
+                      E(person(d.host).name),
+                    d.host === me.id
+                      ? btn("Edit draft", "editDraft")
+                      : tag("Private"),
+                  ),
+                )
+                .join(""),
+            )
+          : "") +
         choices([
           "All",
           "Open",
@@ -1235,9 +1257,20 @@ function createRoom() {
             ),
           "two",
         ) +
-        sel("Entry", "entry", ["Free"]) +
+        sel("Entry", "entry", ["Free", "Paid"]) +
         '<div hidden id="fee">' +
-        field("Entry amount in ₹", "fee", 0, "number") +
+        field(
+          "Entry per player · ₹",
+          "fee",
+          0,
+          "number",
+          'max="10000" step="1"',
+        ) +
+        hint(
+          data.tournamentTest
+            ? "Test event only. Paytm staging uses no real money."
+            : "Save a private draft only. Live paid entries are unavailable. Saving replaces your previous paid draft.",
+        ) +
         "</div>" +
         field("Room ID / key (optional)", "secret", "", "text", "") +
         area("Rules", "rules", "Fair play. Join with your registered game ID."),
@@ -1442,7 +1475,11 @@ document.addEventListener("submit", async (e) => {
     }
     if (a === "create") {
       navigate(view === "owner" ? "All tournaments" : "My rooms");
-      return toast("Tournament published");
+      return toast(
+        b.entry === "Paid" && !data.tournamentTest
+          ? "Private draft saved"
+          : "Tournament published",
+      );
     }
     if (a === "complain")
       return done("Report received. Track replies in Contact.");
@@ -1472,6 +1509,12 @@ document.addEventListener("change", (e) => {
   if (key === "mode") capacity();
   if (key === "entry") {
     $("#fee").hidden = !e.target.selectedIndex;
+    $("[name=fee]").min = e.target.selectedIndex ? 1 : 0;
+    $("[data-act=create] button.primary").textContent = e.target.selectedIndex
+      ? data.tournamentTest
+        ? "Publish test tournament"
+        : "Save private draft"
+      : "Publish tournament";
     $("[name=fee]").value = e.target.selectedIndex ? 20 : 0;
   }
 });
@@ -1527,6 +1570,25 @@ document.addEventListener("click", async (e) => {
       case "supportHost":
         if (!me) return auth();
         return pop("Support " + person(k).name, supportForms(person(k)));
+      case "editDraft": {
+        const d = data.drafts.find((x) => x.host === me.id);
+        createRoom();
+        const f = $("[data-act=create]");
+        if (!f || !d) return;
+        const field = (k) => f.elements.namedItem(k);
+        field("game").value = d.game;
+        updateModes();
+        field("mode").value = d.mode;
+        capacity();
+        field("entry").value = "Paid";
+        field("entry").dispatchEvent(new Event("change", { bubbles: true }));
+        for (const k of ["title", "fee", "cap", "secret", "rules"])
+          field(k).value = d[k];
+        const start = new Date(d.date);
+        start.setMinutes(start.getMinutes() - start.getTimezoneOffset());
+        field("date").value = start.toISOString().slice(0, 16);
+        return;
+      }
       case "menu":
         return $("aside").classList.toggle("open");
       case "public":

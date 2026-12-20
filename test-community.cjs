@@ -158,29 +158,22 @@ async function main() {
     },
   };
   assert.equal(F.wallet(old, uid).available, 1000);
-  const dep = (await app("m", "deposit", { amount: 100, ref: "123456789012" }))
-    .deposits[0];
-  const decision = { id: dep.id, status: "Confirmed" };
-  await app("m", "depositReview", decision, 403);
-  await call("o", "admin", "depositReview", decision);
-  await call("o", "admin", "depositReview", decision, 400);
-  assert.equal(
-    (await app("m", "membership", { id: "host", amount: 59 })).supportFunds,
-    41,
-  );
-  const sid = (
-    await app("o", "stream", {
-      title: "Support",
-      game: "Free Fire",
-      url: "https://youtube.com/live/abcdefghijk",
-    })
-  ).streams[0].id;
-  assert.equal(
-    (await app("m", "tip", { id: sid, amount: 20, message: "Hello" }))
-      .supportFunds,
-    21,
-  );
-  await app("m", "tip", { id: sid, amount: 50, message: "No" }, 400);
+  await app("m", "deposit", { amount: 100 }, 403);
+  await app("m", "topup", { amount: 200 }, 400);
+  const draft = {
+    entry: "Paid",
+    fee: 20,
+    title: "Private cup",
+    game: "Free Fire",
+    mode: "Battle Royale · Solo",
+    cap: 48,
+    date: new Date(Date.now() + 3600000).toISOString(),
+    rules: "Mobile only",
+  };
+  await app("m", "create", draft, 403);
+  assert.equal((await call("o", "admin", "create", draft)).drafts.length, 1);
+  assert.equal((await app("m", "state")).drafts.length, 0);
+  assert(!(await app("m", "state")).rooms.some((r) => r.title === draft.title));
   for (const name of ["agent", "other"]) {
     const creds = {
       name,
@@ -209,7 +202,11 @@ async function main() {
       (t) => t.kind === "channel" && t.state === "Done",
     ),
   );
-  console.log("PASS support ledger, replay, staff review and isolation");
+  assert.equal((await call("m", "creator", "create", draft)).drafts.length, 1);
+  assert.equal((await call("o", "admin", "state")).drafts.length, 2);
+  console.log(
+    "PASS private drafts, manual funding disabled, staff review and isolation",
+  );
   console.log(
     "PASS zero startup, credit exclusion, payment pause, referrer, publishing permissions, moderation isolation, stop live and promotion deduplication",
   );

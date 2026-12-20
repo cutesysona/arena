@@ -357,16 +357,17 @@ function roomDialog(r, manage = false) {
     r.date > Date.now() &&
     r.host !== me?.id
   ) {
-    html += r.fee
-      ? hint("Paid registration is paused.")
-      : "<br>" +
-        btn(
-          me ? "Choose your slot" : "Sign in to register",
-          me ? "slots" : "login",
-          r.id,
-          "btn primary full",
-          "ticket",
-        );
+    html +=
+      r.fee && !data.tournamentTest
+        ? hint("Paid registration is paused.")
+        : "<br>" +
+          btn(
+            me ? "Choose your slot" : "Sign in to register",
+            me ? "slots" : "login",
+            r.id,
+            "btn primary full",
+            "ticket",
+          );
   } else
     html += line(
       "Registration closed",
@@ -569,7 +570,7 @@ function checkout(b) {
           "agree",
           "I understand my slot is confirmed only after submission.",
         ),
-        "Confirm free slot",
+        r.fee ? "Continue to Paytm · test only" : "Confirm free slot",
         r.id,
       ),
   );

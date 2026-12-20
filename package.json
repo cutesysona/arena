@@ -1,7 +1,7 @@
 {
   "name": "arenapass",
   "private": true,
-  "version": "4.7.0",
+  "version": "4.8.0",
   "scripts": {
     "start": "node server.js",
     "dev": "node server.js",

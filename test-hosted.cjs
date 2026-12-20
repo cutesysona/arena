@@ -37,6 +37,11 @@ server.once("exit", () => {
   if (!passed) process.exitCode = 1;
 });
 server.once("message", async (port) => {
+  assert.ok(
+    fs
+      .readdirSync(path.join(dir, "backups"))
+      .some((x) => x.endsWith(".sqlite")),
+  );
   try {
     const api = (fields, site = origin) =>
       fetch("http://127.0.0.1:" + port + "/api/app", {

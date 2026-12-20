@@ -1,4 +1,4 @@
-ArenaPass 4.7 | Test with Node 24+
+ArenaPass 4.8 | Test with Node 24+
 Open this folder in VS Code. Run npm ci, npm test and npm start.
 The previous 4.5 notes in README describe the base version. These changes take priority.
 
@@ -14,9 +14,15 @@ Staff > My tasks > Open to manually verify channel links, subscriber count and p
 Paytm setup for support funds
 Rotate any disclosed merchant key. Do not enter secrets in source files or GitHub. Use separate local test data and staging credentials. Run npm ci and npm test. For local staging in .env use ARENA_LIVE=0, PAYTM_MODE=staging, PAYTM_MID and PAYTM_MERCHANT_KEY from the staging dashboard. Leave ARENA_TEST_FIXTURES unset. Restart with npm start. Use a member login. Paytm needs a reachable callback address for a full hosted return test.
 
-After Paytm confirms production eligibility for this use case, set ARENA_LIVE=1, PAYTM_MODE=production, PAYTM_MID and a new production PAYTM_MERCHANT_KEY in the hosted environment. Use PAYTM_WEBSITE=DEFAULT unless instructed otherwise by Paytm. Preserve ARENA_URL, OWNER_PASSWORD, ARENA_DATA_DIR and persistent disk. Clear ARENA_UPI to disable manual funding. PAYTM_MODE=off turns checkout off. Never switch a staging database to production.
+After Paytm confirms production eligibility for this use case, set ARENA_LIVE=1, PAYTM_MODE=production, PAYTM_MID and a new production PAYTM_MERCHANT_KEY in the hosted environment. Use PAYTM_WEBSITE=DEFAULT unless instructed otherwise by Paytm. Preserve ARENA_URL, OWNER_PASSWORD, ARENA_DATA_DIR and persistent disk. Remove ARENA_UPI. Manual submissions are disabled. PAYTM_MODE=off turns checkout off. Never switch a staging database to production.
 
 Payments > Add funds > Continue to Paytm. On return the app checks the signed payment status. If interrupted, sign in with the same account, select Check payments and Verify. Never pay again to resolve a pending order. Reconcile any unresolved orders with Paytm. There is no unattended reconciliation, automatic refund or cash payout. Support funds are for ArenaPass Membership and Superchat only.
 
 Email
 Use a verified Resend sender in STREAK_FROM. Verify SPF and DKIM at Resend, then check Gmail > More > Show original for SPF, DKIM and DMARC. Authenticate every legitimate sender before tightening DMARC. Gmail sender logo needs separate BIMI certification and DNS. The inline PNG is for the message body only.
+
+Storage
+Before deploying, back up your existing arena.sqlite. The hosted service requires a persistent disk mounted at ARENA_DATA_DIR. Preserve the existing mount and database path. If the disk is empty, the app will start a new database. Do not redeploy an ephemeral database before exporting it. Protect backups like the main database. The service saves up to seven daily SQLite snapshots under backups on this same disk. Keep separate encrypted off-host backups too. A running server checks for a new UTC day hourly. Recovery requires stopping writes and restoring a known good SQLite copy to the same location. Sign in again after a restart.
+
+Tournament entry
+Owner and approved creators can choose Paid under New tournament. On the hosted service this saves one editable private paid draft per host, visible to the owner and its host. It replaces that host's prior draft. Free events can be published. Local Paytm staging allows test paid rooms and test bookings only. The current pooled prize model has no production charging route. Merely adding a YouTube link cannot grant hosting privileges.

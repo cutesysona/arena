@@ -200,8 +200,34 @@ function seed() {
     passes: [],
   };
 }
+// Keep seven daily recovery points on the same volume. Copy backups off-host separately.
+function backupDay() {
+  const dir = dataDir + "/backups";
+  const stamp = new Date().toISOString().slice(0, 10);
+  const target = dir + "/arena-" + stamp + ".sqlite";
+  try {
+    fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+    if (fs.existsSync(target)) return;
+    fs.rmSync(target + ".partial", { force: true });
+    db.exec(
+      "VACUUM INTO '" + (target + ".partial").replaceAll("'", "''") + "'",
+    );
+    fs.chmodSync(target + ".partial", 0o600);
+    fs.renameSync(target + ".partial", target);
+    for (const name of fs
+      .readdirSync(dir)
+      .filter((x) => /^arena-\d{4}-\d{2}-\d{2}\.sqlite$/.test(x))
+      .sort()
+      .slice(0, -7))
+      fs.unlinkSync(dir + "/" + name);
+  } catch (err) {
+    console.error("Daily backup failed", err.message);
+  }
+}
 const write = db.prepare("INSERT OR REPLACE INTO arena VALUES(1,?)");
 const saved = db.prepare("SELECT data FROM arena WHERE id=1").get();
+if (live && saved) backupDay();
+if (live) setInterval(backupDay, 3600000).unref();
 let s = saved ? JSON.parse(saved.data) : seed();
 if (live && s.users.some((x) => x.sample))
   throw Error("Use a fresh server database without demo accounts");
@@ -219,6 +245,7 @@ setInterval(purge, 60000).unref();
 for (const u of s.users)
   if (u.role === "creator" && u.sample && u.key) Finance.start(s, u, id);
 write.run(JSON.stringify(s));
+if (live && !saved) backupDay();
 if (process.argv.includes("--reset-owner")) {
   const newPass = crypto.randomBytes(16).toString("base64url");
   s.users.find((u) => u.role === "owner").key = hash(newPass);
@@ -232,6 +259,7 @@ const month = () => new Date(now() + 19800000).toISOString().slice(0, 7);
 const online = (u) =>
   [...sessions.values()].some((t) => t.user === u.id && t.time > now() - 60000);
 const Streak = require("./lib/streak");
+const stagingRooms = !live && !Pay.production && Pay.enabled();
 function snapshot(u, scope) {
   const worker = u?.role === "staff" && scope === "staff",
     own = u?.role === "owner" && scope === "admin",
@@ -441,10 +469,11 @@ function snapshot(u, scope) {
             )
         : [],
     supportFunds: u?.funds || 0,
-    upi:
-      u && !worker && (process.env.PAYTM_MODE || "off") === "off"
-        ? process.env.ARENA_UPI || ""
-        : "",
+    tournamentTest: stagingRooms,
+    drafts:
+      own || creator
+        ? (s.drafts || []).filter((d) => own || d.host === u.id)
+        : [],
     deposits: (s.deposits || []).filter((d) => own || d.user === u?.id),
     logs: own ? s.logs : [],
     tickets: s.tickets.filter(
@@ -498,7 +527,7 @@ function vid(url) {
   return v;
 }
 const currentState = () => s;
-function act(b, u, session, res, state = currentState()) {
+function act(b, u, session, res, state = currentState(), checkedJoin = false) {
   const s = state;
   const a = b.action,
     owner = u?.role === "owner",
@@ -595,7 +624,7 @@ function act(b, u, session, res, state = currentState()) {
             Buffer.from(account.key),
             Buffer.from(hash(pw, account.key.split(":")[0])),
           ),
-        "Incorrect ID or password",
+        "Incorrect ID or password. New here? Please create an account.",
       );
       attempts.delete(email);
     }
@@ -661,42 +690,6 @@ function act(b, u, session, res, state = currentState()) {
     log(a);
     return null;
   }
-  if (a === "deposit") {
-    check(
-      (process.env.PAYTM_MODE || "off") === "off" &&
-        process.env.ARENA_UPI &&
-        u.role !== "staff",
-      "Funding unavailable",
-    );
-    const ref = str("ref", 12),
-      amount = num("amount", 1, 10000);
-    s.deposits ??= [];
-    check(
-      /^\d{12}$/.test(ref) &&
-        !s.deposits.some((d) => d.ref === ref && d.status !== "Rejected"),
-      "Use a new 12-digit UPI reference",
-    );
-    check(
-      s.deposits.filter((d) => d.user === u.id && d.status === "Pending")
-        .length < 3,
-      "Wait for deposit review",
-    );
-    s.deposits.unshift({
-      id: id(),
-      user: u.id,
-      ref,
-      amount,
-      time: now(),
-      status: "Pending",
-    });
-    s.notices.unshift({
-      to: "host",
-      message: "Check incoming UPI transfer in Finance",
-      time: now(),
-    });
-    log(a);
-    return u;
-  }
   if (a === "depositReview") {
     check(owner);
     const d = find(s.deposits || []);
@@ -742,8 +735,7 @@ function act(b, u, session, res, state = currentState()) {
         "checkOrder",
         "redeem",
       ].includes(a) &&
-        !(a === "join" && find(s.rooms).fee) &&
-        !(a === "create" && Number(b.fee)),
+        !(a === "join" && find(s.rooms).fee && !(stagingRooms && checkedJoin)),
       "Payments are paused. No money moved.",
     );
   }
@@ -888,6 +880,30 @@ function act(b, u, session, res, state = currentState()) {
       cap % m[2] === 0 && cap >= m[2] * 2 && date > now() - 60000,
       "Check team sizes and start time",
     );
+    const fee = num("fee", 0, 10000);
+    if (b.entry === "Paid") check(fee > 0, "Set an entry fee");
+    if (
+      fee &&
+      !stagingRooms &&
+      (live || process.env.ARENA_TEST_FIXTURES !== "1")
+    ) {
+      check(b.entry === "Paid", "Paid publishing unavailable");
+      s.drafts ??= [];
+      s.drafts = s.drafts.filter((d) => d.host !== u.id);
+      s.drafts.unshift({
+        host: u.id,
+        title: str("title", 70),
+        game,
+        mode,
+        cap,
+        date,
+        fee,
+        rules: str("rules", 800),
+        secret: str("secret", 120, true),
+      });
+      log("Paid event draft saved");
+      return u;
+    }
     s.rooms.unshift({
       id: id(),
       title: str("title", 70),
@@ -1383,7 +1399,11 @@ const server = http.createServer(async (req, res) => {
         }
         return json(snapshot(u, scope));
       }
-      check(!Pay.production && process.env.ARENA_TEST_FIXTURES === "1");
+      check(
+        !Pay.production &&
+          (process.env.ARENA_TEST_FIXTURES === "1" ||
+            (stagingRooms && verified.request.action === "join")),
+      );
       b = verified.request;
       check(
         allows(verified.scope, b.action, u) &&
@@ -1393,7 +1413,8 @@ const server = http.createServer(async (req, res) => {
     } else if (
       Pay.enabled() &&
       !Pay.production &&
-      process.env.ARENA_TEST_FIXTURES === "1" &&
+      (process.env.ARENA_TEST_FIXTURES === "1" ||
+        (stagingRooms && b.action === "join")) &&
       ["tip", "membership", "campaign", "join"].includes(b.action) &&
       !(b.action === "join" && s.rooms.find((x) => x.id === b.id)?.fee === 0)
     ) {
@@ -1407,6 +1428,7 @@ const server = http.createServer(async (req, res) => {
         session,
         res,
         scratch,
+        true,
       );
       const checkout = await Pay.start(o, root);
       checkUser();
@@ -1422,7 +1444,7 @@ const server = http.createServer(async (req, res) => {
     if (b.action !== "state") {
       const before = JSON.stringify(s);
       try {
-        u = act(b, u, session, res);
+        u = act(b, u, session, res, s, !!verified);
         Finance.after(b, s, u, id);
         Work.sync(s, id, u, b);
         if (verified) {

@@ -114,31 +114,11 @@ function supportUI() {
                 "Continue to Paytm",
               ) +
               btn("Payment status", "showOrders")
-            : data.upi && !data.paytm
-              ? hint(
-                  "Send the exact amount by UPI to " +
-                    E(data.upi) +
-                    ". The owner checks your transfer before crediting funds.",
-                ) +
-                form(
-                  "deposit",
-                  field(
-                    "Amount · ₹",
-                    "amount",
-                    "",
-                    "number",
-                    'required min="1" max="10000"',
-                  ) +
-                    field(
-                      "12-digit UPI reference",
-                      "ref",
-                      "",
-                      "text",
-                      'required inputmode="numeric" pattern="[0-9]{12}"',
-                    ),
-                  "Submit for verification",
-                )
-              : hint("The owner has not enabled UPI funding yet.")) +
+            : hint(
+                data.paytm
+                  ? "Use a player or creator account to add funds."
+                  : "Paytm checkout is unavailable. Please try again later. No payment was taken.",
+              )) +
           "</details>",
       ) +
         panel(
@@ -157,7 +137,22 @@ function supportUI() {
         ),
       "two",
     ) +
-    depositsUI(false) +
+    panel(
+      "Paytm funding history",
+      data.orders
+        .filter((x) => x.product === "topup" && x.user === me.id)
+        .map((x) =>
+          line(
+            money(x.amount),
+            E(x.id) + " · " + date(x.time),
+            x.status === "Pending"
+              ? btn("Verify payment", "checkOrder", x.id)
+              : tag(x.status),
+          ),
+        )
+        .join("") || empty("No Paytm orders yet."),
+    ) +
+    (data.deposits.length ? depositsUI(false) : "") +
     section("Withdrawals", "wallet")
   );
 }
