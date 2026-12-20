@@ -96,31 +96,49 @@ function supportUI() {
       panel(
         "Support balance · " + money(data.supportFunds),
         "<p>Use for ArenaPass memberships and Superchats only. Separate from withdrawable earnings.</p><details open><summary>Add funds</summary>" +
-          (data.upi
+          (data.paytm && ["member", "creator"].includes(me.role)
             ? hint(
-                "Send the exact amount by UPI to " +
-                  E(data.upi) +
-                  ". The owner checks your transfer before crediting funds.",
+                data.paytm === "production"
+                  ? "Pay securely on Paytm. Return here to check your payment status."
+                  : "Test checkout only. Use Paytm staging credentials.",
               ) +
               form(
-                "deposit",
+                "topup",
                 field(
                   "Amount · ₹",
                   "amount",
                   "",
                   "number",
-                  'required min="1" max="10000"',
+                  'required min="1" max="10000" step="1"',
+                ),
+                "Continue to Paytm",
+              ) +
+              btn("Payment status", "showOrders")
+            : data.upi && !data.paytm
+              ? hint(
+                  "Send the exact amount by UPI to " +
+                    E(data.upi) +
+                    ". The owner checks your transfer before crediting funds.",
                 ) +
+                form(
+                  "deposit",
                   field(
-                    "12-digit UPI reference",
-                    "ref",
+                    "Amount · ₹",
+                    "amount",
                     "",
-                    "text",
-                    'required inputmode="numeric" pattern="[0-9]{12}"',
-                  ),
-                "Submit for verification",
-              )
-            : hint("The owner has not enabled UPI funding yet.")) +
+                    "number",
+                    'required min="1" max="10000"',
+                  ) +
+                    field(
+                      "12-digit UPI reference",
+                      "ref",
+                      "",
+                      "text",
+                      'required inputmode="numeric" pattern="[0-9]{12}"',
+                    ),
+                  "Submit for verification",
+                )
+              : hint("The owner has not enabled UPI funding yet.")) +
           "</details>",
       ) +
         panel(

@@ -22,7 +22,7 @@ const proc = spawn(
       ...process.env,
       ARENA_LIVE: "0",
       ARENA_TEST_FIXTURES: "0",
-      PAYTM_MODE: "staging",
+      PAYTM_MODE: "off",
       RESEND_API_KEY: "",
       PORT: "0",
       ARENA_UPI: "test@bank",

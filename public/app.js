@@ -211,6 +211,7 @@ async function api(action = "state", fields = {}, scope = scopeFor(view)) {
   if (result.checkout) {
     const f = document.createElement("form");
     f.method = "POST";
+    sessionStorage.apPayment = result.checkout.fields.orderId;
     f.action = result.checkout.url;
     for (const [name, value] of Object.entries(result.checkout.fields)) {
       const el = document.createElement("input");
@@ -432,13 +433,14 @@ function body() {
     !me.emailVerified
       ? line(
           "Verify your account",
-          E(me.email),
+          E(me.email) +
+            " · Check your inbox and Spam folder for the verification code.",
           btn("Enter code", "emailBox", "", "btn soft"),
         )
       : "") +
     (data.stage && me && view !== "staff"
       ? line(
-          "Paytm test orders",
+          "Paytm orders",
           data.orders.filter((o) => o.status === "Pending").length + " pending",
           btn("Check payments", "showOrders"),
         )
@@ -452,7 +454,7 @@ function emailBox() {
     hint(
       "Check " +
         E(me.email) +
-        " for your six-digit code. It expires in 10 minutes.",
+        " for your six-digit code. It expires in 10 minutes. If you don’t see it in your inbox, please check your Spam or Junk folder.",
     ) +
       form(
         "verifyCode",
@@ -470,7 +472,7 @@ function emailBox() {
 }
 function showOrders() {
   pop(
-    "Paytm · Test orders",
+    "Paytm · Payment history",
     data.orders
       .map((x) =>
         line(
@@ -487,7 +489,7 @@ function showOrders() {
             : "",
         ),
       )
-      .join("") || empty("No test orders"),
+      .join("") || empty("No payment orders yet"),
   );
 }
 function hero() {
@@ -1778,7 +1780,7 @@ document.addEventListener("click", async (e) => {
         return emailBox();
       case "sendCode":
         await api("sendCode");
-        return toast("Check your inbox");
+        return toast("Check your inbox and Spam folder");
       case "checkOrder":
         await api("checkOrder", { order: k });
         render();
@@ -1846,7 +1848,22 @@ async function start() {
   } else if (location.pathname === "/")
     history.replaceState(null, "", "/app" + location.search);
   render();
-  if (location.search.includes("orders=1") && me) showOrders();
+  if (location.search.includes("orders=1") && me) {
+    const order = sessionStorage.apPayment;
+    if (
+      order &&
+      data.orders.some((o) => o.id === order && o.status === "Pending")
+    ) {
+      try {
+        await api("checkOrder", { order });
+        sessionStorage.removeItem("apPayment");
+        render();
+      } catch (err) {
+        toast(err.message);
+      }
+    }
+    showOrders();
+  }
   if (location.pathname.startsWith("/channel/")) {
     const id = location.pathname.split("/")[2];
     if (person(id).id)

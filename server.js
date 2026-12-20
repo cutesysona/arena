@@ -351,6 +351,7 @@ function snapshot(u, scope) {
     streak,
     mailEnabled: Mail.ready(),
     stage: Pay.enabled(),
+    paytm: Pay.enabled() ? (Pay.production ? "production" : "staging") : null,
     orders: (s.orders || [])
       .filter((x) => own || x.user === u?.id)
       .map(({ request, ...x }) => ({ ...x, product: request.action })),
@@ -440,7 +441,10 @@ function snapshot(u, scope) {
             )
         : [],
     supportFunds: u?.funds || 0,
-    upi: u && !worker ? process.env.ARENA_UPI || "" : "",
+    upi:
+      u && !worker && (process.env.PAYTM_MODE || "off") === "off"
+        ? process.env.ARENA_UPI || ""
+        : "",
     deposits: (s.deposits || []).filter((d) => own || d.user === u?.id),
     logs: own ? s.logs : [],
     tickets: s.tickets.filter(
@@ -658,7 +662,12 @@ function act(b, u, session, res, state = currentState()) {
     return null;
   }
   if (a === "deposit") {
-    check(process.env.ARENA_UPI && u.role !== "staff", "Funding unavailable");
+    check(
+      (process.env.PAYTM_MODE || "off") === "off" &&
+        process.env.ARENA_UPI &&
+        u.role !== "staff",
+      "Funding unavailable",
+    );
     const ref = str("ref", 12),
       amount = num("amount", 1, 10000);
     s.deposits ??= [];
@@ -1122,7 +1131,7 @@ const server = http.createServer(async (req, res) => {
   res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
   res.setHeader(
     "Content-Security-Policy",
-    "font-src 'self' data:; default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https://i.ytimg.com data:; frame-src https://www.youtube.com https://www.youtube-nocookie.com; media-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self' https://securestage.paytmpayments.com",
+    "font-src 'self' data:; default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https://i.ytimg.com data:; frame-src https://www.youtube.com https://www.youtube-nocookie.com; media-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self' https://securestage.paytmpayments.com https://secure.paytmpayments.com",
   );
   try {
     const path = req.url.split("?")[0];
@@ -1312,6 +1321,22 @@ const server = http.createServer(async (req, res) => {
         "Sign in again",
       );
     };
+    if (b.action === "topup") {
+      checkUser();
+      check(Pay.enabled(), "Paytm checkout is unavailable");
+      const o = Pay.order(
+        s,
+        u,
+        { action: "topup", amount: Number(b.amount) },
+        scope,
+        id,
+      );
+      const checkout = await Pay.start(o, root);
+      checkUser();
+      (s.orders ??= []).unshift(o);
+      save();
+      return json({ checkout });
+    }
     let verified, tx;
     if (b.action === "checkOrder") {
       checkUser();
@@ -1320,7 +1345,8 @@ const server = http.createServer(async (req, res) => {
         s.orders?.find((x) => x.user === u.id && x.id === b.order);
       const pending = findOrder();
       check(
-        pending?.status === "Pending",
+        pending?.status === "Pending" &&
+          (pending.mode || "staging") === process.env.PAYTM_MODE,
         "Order already handled or not found",
       );
       tx = await Pay.verify(pending);
@@ -1330,6 +1356,34 @@ const server = http.createServer(async (req, res) => {
         verified?.status === "Pending" && !s.orders.some((x) => x.tx === tx),
         "Already processed",
       );
+      if (verified.request.action === "topup") {
+        check(
+          Pay.payable(s, verified.request) === verified.amount &&
+            verified.amount > 0,
+          "Order mismatch",
+        );
+        const previous = JSON.stringify(s);
+        try {
+          verified.status = "Verified";
+          verified.tx = tx;
+          verified.confirmed = now();
+          u.funds = (u.funds || 0) + verified.amount;
+          s.notices.unshift({
+            to: u.id,
+            time: now(),
+            message:
+              "Paytm verified · ₹" +
+              verified.amount +
+              " added to support balance",
+          });
+          save();
+        } catch (err) {
+          s = JSON.parse(previous);
+          throw err;
+        }
+        return json(snapshot(u, scope));
+      }
+      check(!Pay.production && process.env.ARENA_TEST_FIXTURES === "1");
       b = verified.request;
       check(
         allows(verified.scope, b.action, u) &&
@@ -1338,6 +1392,8 @@ const server = http.createServer(async (req, res) => {
       );
     } else if (
       Pay.enabled() &&
+      !Pay.production &&
+      process.env.ARENA_TEST_FIXTURES === "1" &&
       ["tip", "membership", "campaign", "join"].includes(b.action) &&
       !(b.action === "join" && s.rooms.find((x) => x.id === b.id)?.fee === 0)
     ) {
