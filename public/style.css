@@ -1718,3 +1718,311 @@ details summary {
 #apChat audio {
   width: min(100%, 300px);
 }
+:root {
+  --light: #f6f8fd;
+  --ink: #141525;
+  --gray: #60667c;
+  --purple: #603ce2;
+  --lav: #eeeaff;
+  --line: #e3e7f2;
+}
+header {
+  box-shadow: 0 3px 18px #22244704;
+}
+.nav.on {
+  box-shadow: inset 3px 0 var(--purple);
+}
+.card,
+.panel,
+.stat {
+  box-shadow: 0 3px 14px #28276405;
+  border-radius: 18px;
+}
+.card {
+  width: 100%;
+}
+.creditChip,
+.dailyChip,
+.dayRow span {
+  border: 0;
+  background: #edf8f4;
+  color: #06674d;
+  border-radius: 12px;
+  padding: 8px 12px;
+  font-weight: 750;
+  white-space: nowrap;
+}
+.dailyChip {
+  color: #a74203;
+  background: #fff3e5;
+}
+.dayRow,
+.faces,
+.faces label {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.dayRow span {
+  background: var(--light);
+  color: var(--gray);
+}
+.dayRow .lit {
+  color: white;
+  background: var(--purple);
+}
+.faces {
+  border: none;
+  padding: 0;
+}
+.faces label {
+  position: relative;
+  cursor: pointer;
+}
+.faces input {
+  opacity: 0;
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  cursor: pointer;
+}
+.faces input:checked + img,
+.faces input:focus-visible + img {
+  outline: 3px solid var(--purple);
+  outline-offset: 1px;
+}
+.faces legend {
+  margin-bottom: 10px;
+  font-weight: 700;
+}
+.invite {
+  background: var(--lav);
+  font-size: 15px;
+  overflow-wrap: anywhere;
+  padding: 14px;
+  color: #41269c;
+  border-radius: 12px;
+  margin: 12px 0;
+  user-select: all;
+}
+#body > .panel {
+  margin-bottom: 18px;
+}
+.comments .normal b,
+.comments .normal {
+  color: #080808;
+}
+.comments .channelHost b {
+  background: #ffda6a;
+  color: #361c01;
+  padding: 2px 7px;
+  border-radius: 6px;
+}
+.comments .channelMod b {
+  color: #1557ca;
+}
+.comments .green,
+.comments .green b {
+  color: #008147;
+}
+.comments p {
+  overflow-wrap: anywhere;
+}
+#toolsChat {
+  max-height: 165px;
+  overflow: auto;
+}
+#toolsChat .btn {
+  padding: 5px 9px;
+  font-size: 12px;
+}
+.ytbar {
+  display: grid;
+  gap: 14px;
+}
+#yt-search {
+  max-width: 760px;
+  width: 100%;
+  margin: auto;
+  order: -1;
+}
+#yt-search input {
+  border-radius: 25px;
+  flex: 1;
+  min-width: 0;
+}
+#yt-search .circle {
+  flex: none;
+}
+.ytbar .wrap {
+  flex-wrap: nowrap;
+  overflow: auto;
+  padding-bottom: 7px;
+  min-width: 0;
+}
+.ytbar .wrap button {
+  flex: none;
+  border-radius: 10px;
+}
+.ytbar .primary {
+  color: white;
+  background: #15151a;
+}
+.ytcard {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.ytcard .shot {
+  border-radius: 15px;
+}
+.ytcard .pad {
+  padding: 12px 4px;
+}
+.ytcard h3 {
+  font:
+    700 16px/1.4 APFont,
+    Arial;
+}
+dialog.shorts {
+  width: min(100vw, 560px);
+  max-height: 98dvh;
+}
+.shorts .box,
+.shorts .dialogHead {
+  padding: 8px 14px;
+}
+.reel {
+  text-align: center;
+  touch-action: pan-x;
+}
+.reel .controls {
+  justify-content: center;
+  margin: 5px auto;
+}
+#shortVideo .video {
+  display: block;
+  aspect-ratio: 9/16;
+  width: min(100%, calc((100dvh - 210px) * 0.5625));
+  height: auto;
+  max-height: none;
+  margin: 0 auto;
+  background: #070711;
+  border-radius: 14px;
+}
+@media (max-width: 800px) {
+  header {
+    gap: 6px;
+    padding: 0 9px;
+  }
+  .search {
+    min-width: 0;
+    flex: 1;
+  }
+  .search input {
+    min-width: 0;
+  }
+  .creditChip,
+  .dailyChip {
+    font-size: 12px;
+    padding: 7px;
+  }
+  .ytbar {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .ytbar .wrap {
+    width: 100%;
+  }
+  dialog.wide:has(.watch) {
+    height: var(--visibleHeight);
+    max-height: var(--visibleHeight);
+    max-width: none;
+    width: 100vw;
+    border-radius: 0;
+    overflow: hidden;
+  }
+  dialog:has(.watch) .dialogHead {
+    padding: 6px 12px;
+    height: 50px;
+  }
+  dialog:has(.watch) .dialogHead h2 {
+    font-size: 16px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  dialog:has(.watch) .box {
+    padding: 0 10px;
+    height: calc(100% - 54px);
+  }
+  .watch {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .watch > div:first-child {
+    max-height: 54%;
+    overflow: auto;
+    flex: none;
+  }
+  .watch > div:first-child .line {
+    padding: 6px;
+  }
+  .watch .watchbar .btn {
+    padding: 4px 10px;
+    font-size: 12px;
+  }
+  .watch .watchbar {
+    margin-bottom: 4px;
+  }
+  .watch .video {
+    width: min(100%, calc(var(--visibleHeight) * 0.6));
+    margin: auto;
+    aspect-ratio: 16/9;
+    height: auto;
+  }
+  dialog.portrait .watch .video {
+    width: min(100%, calc(var(--visibleHeight) * 0.217));
+    aspect-ratio: 9/16;
+    height: auto;
+  }
+  .watch > .stack {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    min-height: 0;
+    flex: 1;
+    gap: 4px;
+  }
+  .watch .comments {
+    flex: 1;
+    min-height: 30px;
+    height: auto;
+    padding: 6px;
+  }
+  .watch form {
+    display: flex;
+    align-items: end;
+    flex: none;
+  }
+  .watch form label {
+    flex: 1;
+    font-size: 0;
+    min-width: 0;
+  }
+  .watch form input {
+    font-size: 16px;
+    margin: 0;
+  }
+  .watch:focus-within .watchbar,
+  .watch:has(input:focus) > div:first-child > *:not(iframe) {
+    display: none;
+  }
+  .watch #pinned {
+    max-height: 52px;
+    overflow: auto;
+  }
+}

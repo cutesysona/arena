@@ -185,14 +185,17 @@ function seed() {
     }))
     .reverse();
   return {
-    users: live ? users.slice(0, 1) : users,
-    rooms: live ? [] : rooms,
-    streams: live ? [] : streams,
+    users:
+      live || process.env.ARENA_TEST_FIXTURES !== "1"
+        ? users.slice(0, 1)
+        : users,
+    rooms: live || process.env.ARENA_TEST_FIXTURES !== "1" ? [] : rooms,
+    streams: live || process.env.ARENA_TEST_FIXTURES !== "1" ? [] : streams,
     config: { channel: "", group: "", whatsapp: "", videos: [] },
     logs: [],
     chat: [],
     notices: [],
-    ledger: live ? [] : ledger,
+    ledger: live || process.env.ARENA_TEST_FIXTURES !== "1" ? [] : ledger,
     tickets: [],
     passes: [],
   };
@@ -235,7 +238,13 @@ function snapshot(u, scope) {
     creator = u?.role === "creator" && scope === "creator";
   function safe(v) {
     const { key, mailChallenge, ...info } = v;
-    return { ...info, ...Arena.stats(s, v), online: online(v) };
+    const prefix = v.id.slice(0, 10).toUpperCase();
+    const invite =
+      s.users.filter((x) => x.id.slice(0, 10).toUpperCase() === prefix)
+        .length === 1
+        ? prefix
+        : v.id;
+    return { ...info, invite, ...Arena.stats(s, v), online: online(v) };
   }
   const people = s.users
     .filter((x) => own || worker || x.role !== "staff")
@@ -243,6 +252,7 @@ function snapshot(u, scope) {
       id: v.id,
       name: v.name,
       pic: v.pic,
+      bio: v.bio,
       role: v.role,
       loyal: Arena.stats(s, v).loyal,
       sample: v.sample,
@@ -250,6 +260,11 @@ function snapshot(u, scope) {
     }));
   const streams = s.streams.map(({ seen, ...v }) => ({
     ...v,
+    mods: s.rules?.[v.host]?.mods || [],
+    restricted:
+      u && (u.id === v.host || own || s.rules?.[v.host]?.mods.includes(u.id))
+        ? s.rules?.[v.host]?.bans
+        : undefined,
     video: v.video,
     viewers:
       (v.base || 0) +
@@ -274,6 +289,23 @@ function snapshot(u, scope) {
       !reg.dq &&
       now() >= r.date - 300000 &&
       ["Open", "Live"].includes(r.status);
+    const needsProof = !!(
+      reg &&
+      !reg.dq &&
+      !reg.proof &&
+      r.status === "Completed" &&
+      !r.verified &&
+      r.fee &&
+      now() < r.finished + 1800000
+    );
+    if (needsProof)
+      alerts.push({
+        message:
+          r.title +
+          " · Upload your game screenshot, rank and kills in Past tournaments for prize review within 30 minutes of closing.",
+        room: r.id,
+        time: r.finished + (now() >= r.finished + 900000 ? 900000 : 0),
+      });
     if (unlocked && secret)
       alerts.push({
         message: r.title + " · Room access ready • Slot " + reg.slot,
@@ -283,6 +315,7 @@ function snapshot(u, scope) {
 
     return {
       ...info,
+      needsProof,
       joined: !!reg,
       conversation:
         (manager || worker) && require("./lib/review").canTalk(s, u, r)
@@ -329,14 +362,24 @@ function snapshot(u, scope) {
       : worker
         ? s.tasks.filter((x) => x.worker === u.id)
         : [],
+    posts: s.posts || [],
     ads: (s.ads || [])
       .filter(
         (x) =>
           own ||
           x.creator === u?.id ||
-          (x.until > now() && x.seen.length < 5000),
+          (x.status === "Active" && x.until > now() && x.seen.length < 5000),
       )
-      .map(({ seen, ...x }) => ({ ...x, count: seen.length })),
+      .map(({ seen, shown = [], ...x }) => ({
+        ...x,
+        count: seen.length,
+        reach: shown.length,
+        opened: seen.includes(u?.id),
+        status:
+          x.status === "Active" && (x.until <= now() || seen.length >= 5000)
+            ? "Closed"
+            : x.status || "Archived",
+      })),
     google: !!(
       process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET
     ),
@@ -386,7 +429,10 @@ function snapshot(u, scope) {
     chat: s.chat
       .filter(
         (c, j) =>
-          j >= s.chat.length - 250 || streams.some((v) => v.pin === c.id),
+          (j >= s.chat.length - 250 || streams.some((v) => v.pin === c.id)) &&
+          s.rules?.[streams.find((v) => v.id === c.stream)?.host]?.bans[
+            c.user
+          ] !== -1,
       )
       .map((c) => ({
         ...c,
@@ -466,8 +512,21 @@ function act(b, u, session, res, state = currentState()) {
         !account && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && pw.length >= 8,
         "Use an unused email and at least 8 password characters.",
       );
-      const ref = str("ref", 50, true);
-      check(!ref || s.users.some((v) => v.id === ref), "Unknown referral code");
+      const input = str("ref", 50, true);
+      const matching = s.users.filter(
+        (x) =>
+          x.id === input ||
+          x.id.slice(0, 10).toUpperCase() === input.toUpperCase(),
+      );
+      check(!input || matching.length === 1, "Unknown referral code");
+      const ref = matching[0]?.id || "";
+      check(
+        !ref ||
+          s.users.some(
+            (v) => v.id === ref && !v.disabled && v.role !== "staff",
+          ),
+        "Unknown referral code",
+      );
       account = {
         id: id(),
         email,
@@ -476,6 +535,7 @@ function act(b, u, session, res, state = currentState()) {
         pic: 68,
         name: str("name", 30),
         ref,
+        streakMail: b.reminders === "on",
         googleVerified: b.googleEmail === email,
         mobile: b.mobile,
         since: now(),
@@ -561,6 +621,24 @@ function act(b, u, session, res, state = currentState()) {
     log(a);
     return null;
   }
+  if (live || process.env.ARENA_TEST_FIXTURES !== "1") {
+    check(
+      ![
+        "withdraw",
+        "payout",
+        "decision",
+        "demoCredit",
+        "revenue",
+        "tip",
+        "membership",
+        "checkOrder",
+        "redeem",
+      ].includes(a) &&
+        !(a === "join" && find(s.rooms).fee) &&
+        !(a === "create" && Number(b.fee)),
+      "Payments are paused. No money moved.",
+    );
+  }
   Work.guard(s, u, b, check);
   if (Work.act(s, u, b, { id, str, check, find })) {
     log(a + " · " + (b.op || "assigned"));
@@ -625,6 +703,11 @@ function act(b, u, session, res, state = currentState()) {
   } else if (a === "profile") {
     u.name = str("name", 30);
     u.mobile = str("mobile", 18, true);
+    u.bio = str("bio", 160, true);
+    if (b.pic) {
+      check([11, 32, 47, 53, 68].includes(+b.pic));
+      u.pic = +b.pic;
+    }
   } else if (a === "password") {
     const pass = str("password", 128);
     check(
@@ -744,12 +827,16 @@ function act(b, u, session, res, state = currentState()) {
       !v.limited || v.host === u.id || u.follows?.includes(v.host),
       "Follow this channel to comment",
     );
-    check(!(u.muted > now), "Chat temporarily suspended");
+    const ban = s.rules?.[v.host]?.bans[u.id];
+    check(
+      ban !== -1 && !(ban > now()) && !(u.muted > now()),
+      "Chat restricted in this channel",
+    );
     if (a === "tip") {
       const amount = num("amount", 10, 1000);
       check([10, 20, 50, 100, 200, 1000].includes(amount) && u.id !== v.host);
-      entry("Superchat", amount, v.host, 1);
-      Finance.credit(s, v.host, amount * 100, "Superchat", id);
+      entry("Superchat", amount, v.host, 0.7);
+      Finance.credit(s, v.host, amount * 70, "Superchat", id);
       s.notices.unshift({
         time: now(),
         to: v.host,
@@ -788,8 +875,8 @@ function act(b, u, session, res, state = currentState()) {
       until: now() + 30 * day,
     });
     check([59, 100, 500, 5000].includes(+b.amount));
-    entry("Membership", +b.amount, c.id, 1);
-    Finance.credit(s, c.id, +b.amount * 100, "Membership", id);
+    entry("Membership", +b.amount, c.id, 0.7);
+    Finance.credit(s, c.id, +b.amount * 70, "Membership", id);
     s.notices.unshift({
       time: now(),
       to: c.id,
@@ -850,13 +937,18 @@ function act(b, u, session, res, state = currentState()) {
       }
       Object.assign(s.config, { channel, group, whatsapp });
     } else if (a === "publish") {
-      check(s.config.channel, "Save your channel first");
       const video = vid(str("url", 300));
       check(
         !s.config.videos.some((v) => v.video === video),
         "Already published",
       );
-      s.config.videos.unshift({ id: id(), title: str("title"), video });
+      s.config.videos.unshift({
+        id: id(),
+        title: str("title"),
+        video,
+        kind:
+          b.kind === "Live" ? "Live" : b.kind === "Shorts" ? "Shorts" : "Video",
+      });
     } else if (a === "unpublish")
       s.config.videos = s.config.videos.filter((v) => v.id !== b.id);
     else if (a === "review") {

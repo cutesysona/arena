@@ -11,6 +11,9 @@ function youtubePage() {
   const modes = [
     "Trending",
     "Search",
+    "Music",
+    "Songs",
+    "Following",
     "Live",
     "Videos",
     "Shorts",
@@ -19,7 +22,7 @@ function youtubePage() {
   ];
   return (
     head(
-      "YouTube discovery",
+      "YouTube",
       "Explore public videos and live streams from any channel.",
     ) +
     '<div class="ytbar"><div class="row wrap">' +
@@ -31,7 +34,7 @@ function youtubePage() {
     E(ytQuery) +
     '" maxlength="100"><button class="btn primary">' +
     i("search") +
-    "Search</button></form></div>" +
+    'Search</button><button type="button" aria-label="Voice search" title="Voice search" data-a="speak" class="circle"> <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5"/></svg></button></form></div>' +
     '<div id="ytResults">' +
     ytContent() +
     "</div>"
@@ -48,11 +51,16 @@ function ytCard(v) {
     '"><span class="play">' +
     i("play") +
     "</span>" +
-    (v.kind === "Live" ? '<span class="live">LIVE</span>' : "") +
+    (v.kind === "Shorts"
+      ? tag("Shorts")
+      : v.kind === "Live"
+        ? '<span class="live">LIVE</span>'
+        : "") +
     '</span><div class="pad"><h3>' +
     E(v.title) +
     "</h3><p>" +
     E(v.channel) +
+    (seenVideo(v.id) ? " · Seen" : "") +
     "</p></div></button>"
   );
 }
@@ -72,7 +80,12 @@ function ytContent() {
                 .map((x) =>
                   ytCard({
                     id: x.video,
-                    title: "Video " + x.video,
+                    title:
+                      data.posts
+                        .concat(data.config.videos, data.streams)
+                        .find((v) => v.video === x.video)?.title ||
+                      ytItems.find((v) => v.id === x.video)?.title ||
+                      "Video " + x.video,
                     channel: date(x.time),
                     kind: "Video",
                   }),
@@ -159,6 +172,13 @@ async function openYT(id) {
     } catch (e) {
       toast(e.message);
     }
+  if (
+    (ytMode === "Shorts" && tab === "YouTube") ||
+    data.posts
+      .concat(data.config.videos)
+      .some((x) => x.video === id && x.kind === "Shorts")
+  )
+    return shortView(id);
   pop(
     ytItems.find((v) => v.id === id)?.title || "YouTube video",
     player(id),

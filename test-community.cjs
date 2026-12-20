@@ -1,0 +1,176 @@
+const assert = require("node:assert/strict"),
+  { spawn } = require("node:child_process"),
+  fs = require("node:fs"),
+  os = require("node:os"),
+  path = require("node:path");
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), "arena-test-"));
+for (const name of ["server.js", "games.json", "lib", "public"])
+  fs.cpSync(path.join(__dirname, name), path.join(dir, name), {
+    recursive: true,
+  });
+let root;
+fs.writeFileSync(path.join(dir, "offset"), "0");
+fs.writeFileSync(
+  path.join(dir, "clock.cjs"),
+  "const real=Date.now;Date.now=()=>real()+Number(require('fs').readFileSync(__dirname+'/offset','utf8'))",
+);
+const proc = spawn(
+  process.execPath,
+  ["--require", path.join(dir, "clock.cjs"), path.join(dir, "server.js")],
+  {
+    env: {
+      ...process.env,
+      ARENA_LIVE: "0",
+      ARENA_TEST_FIXTURES: "0",
+      PAYTM_MODE: "staging",
+      RESEND_API_KEY: "",
+      PORT: "0",
+      OWNER_PASSWORD: "ExampleTestOwner!",
+      YOUTUBE_API_KEY: "",
+    },
+    stdio: "pipe",
+  },
+);
+let cookies = {};
+async function call(actor, scope, action, fields = {}, status = 200) {
+  const r = await fetch(root + "/api/" + scope, {
+    method: "POST",
+    headers: {
+      Origin: root,
+      "Content-Type": "application/json",
+      Cookie: cookies[actor] || "",
+    },
+    body: JSON.stringify({ action, ...fields }),
+  });
+  if (r.headers.get("set-cookie"))
+    cookies[actor] = r.headers.get("set-cookie").split(";")[0];
+  const d = await r.json();
+  assert.equal(r.status, status, JSON.stringify(d).slice(0, 200));
+  return d;
+}
+async function main() {
+  await new Promise((resolve, reject) => {
+    let output = "";
+    proc.stdout.on("data", (chunk) => {
+      output += chunk;
+      const match =
+        /Owner dashboard:\s+(http:\/\/127\.0\.0\.1:\d+)\/admin/.exec(output);
+      if (match) {
+        root = match[1];
+        resolve();
+      }
+    });
+    proc.once("exit", (code) =>
+      reject(new Error("Server stopped: " + code + "\n" + output)),
+    );
+  });
+  for (const p of ["/app", "/admin", "/creator"])
+    assert.equal((await fetch(root + p)).status, 200);
+  await call("anon", "admin", "state", {}, 403);
+  await call("o", "app", "login", {
+    email: "owner",
+    password: "ExampleTestOwner!",
+  });
+  let a = await call("o", "admin", "state");
+  assert(a.users.length > 0);
+  let m = await call("m", "app", "register", {
+    name: "Test user",
+    email: "member@example.test",
+    password: "demo-password",
+    confirm: "demo-password",
+    mobile: "9000000000",
+  });
+  const uid = m.me.id;
+
+  assert.equal(m.finance.wallet.available, 0);
+  assert.equal(m.stage, false);
+  for (const act of ["withdraw", "membership", "tip", "redeem", "checkOrder"])
+    await call("m", "app", act, {}, 400);
+  const app = (who, act, b, status) => call(who, "app", act, b, status);
+  const register = async (who) =>
+    (
+      await app(who, "register", {
+        ref: m.me.invite,
+        name: who,
+        email: who + "@example.test",
+        mobile: "9000000001",
+        password: "TestPass101",
+        confirm: "TestPass101",
+      })
+    ).me.id;
+  const mod = await register("mod"),
+    guest = await register("guest");
+  assert.equal((await app("m", "state")).finance.points, 50);
+  const post = {
+    title: "Short",
+    url: "https://youtube.com/shorts/abcdefghijk",
+    kind: "Shorts",
+  };
+  await app("m", "publish", post, 403);
+  await call("o", "admin", "publish", post);
+  await app("m", "post", post);
+  const id = (await app("m", "stream", { ...post, game: "Free Fire" }))
+    .streams[0].id;
+  const rule = (who, target, op, status) =>
+    app(who, "moderate", { id, target, op }, status);
+  await rule("guest", mod, "grant", 400);
+  await rule("m", mod, "grant");
+  await rule("mod", guest, "grant", 400);
+  await rule("mod", uid, "hide", 400);
+  const chat = (status) =>
+    app("guest", "chat", { id, message: "hello" }, status);
+  await chat();
+  for (const minutes of ["1", "5", "60", "1440"]) {
+    await rule("mod", guest, minutes);
+    await chat(400);
+  }
+  await rule("mod", guest, "hide");
+  assert(!(await app("m", "state")).chat.some((x) => x.user === guest));
+  const other = (await app("mod", "stream", { ...post, game: "Free Fire" }))
+    .streams[0].id;
+  await app("guest", "chat", { id: other, message: "allowed" });
+  await rule("mod", guest, "restore");
+  await chat();
+  await rule("m", mod, "revoke");
+  await rule("mod", guest, "hide", 400);
+  await app("guest", "end", { id }, 400);
+  await app("m", "end", { id });
+  const ad = (await app("m", "campaign", post)).ads[0];
+  assert.equal(ad.status, "Pending");
+  await app("guest", "impression", { id: ad.id }, 400);
+  await call("o", "admin", "campaignDecision", { id: ad.id, status: "Active" });
+  for (const act of ["exposure", "impression", "impression"])
+    await app("guest", act, { id: ad.id });
+  const active = (await app("m", "state")).ads[0];
+  assert.equal(active.count, 1);
+  assert.equal(active.reach, 1);
+  assert.equal(active.until - active.start, 4 * 86400000);
+  const F = require("./lib/finance");
+  const old = {
+    users: [],
+    finance: {
+      cash: [
+        { user: uid, delta: 20000, reason: "Starting test balance (demo)" },
+        { user: uid, delta: 1000, reason: "Coins" },
+      ],
+      requests: [],
+    },
+  };
+  assert.equal(F.wallet(old, uid).available, 1000);
+  console.log(
+    "PASS zero startup, credit exclusion, payment pause, referrer, publishing permissions, moderation isolation, stop live and promotion deduplication",
+  );
+}
+main()
+  .catch((e) => {
+    console.error(e);
+    process.exitCode = 1;
+  })
+  .finally(async () => {
+    if (proc.exitCode === null && proc.signalCode === null) {
+      const stopped = require("node:events").once(proc, "close");
+      proc.kill();
+      await stopped;
+    }
+    fs.rmSync(dir, { recursive: true, force: true });
+  });

@@ -12,6 +12,8 @@ const u = {
 const t = Date.parse("2026-12-20T18:00:00+05:30");
 assert.equal(get(u, t - 1).risk, false);
 assert.equal(get(u, t).count, 3);
+assert.equal(get(u, t).risk, false);
+u.days.unshift("2026-12-13", "2026-12-14", "2026-12-15", "2026-12-16");
 assert.equal(get(u, t).risk, true);
 assert.equal(get({ ...u, role: "creator" }, t).risk, true);
 assert.equal(get({ ...u, role: "owner" }, t), null);
@@ -66,7 +68,7 @@ async function run() {
   assert.equal(u.mailDay, "2026-12-20");
   u.days.push(u.mailDay);
   assert.equal(get(u, t).risk, false);
-  assert.equal(get(u, t).count, 4);
+  assert.equal(get(u, t).count, 8);
   console.log(
     "PASS IST boundaries, check-in, role isolation, email consent, retry and deduplication (mock delivery)",
   );

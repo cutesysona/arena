@@ -112,7 +112,7 @@ const paths = {
     ["Live streams", "radio"],
     ["Tournaments", "trophy"],
     ["Past tournaments", "history"],
-    ["Game guide", "gamepad-2"],
+    ["Promotions", "megaphone"],
     ["Creators", "users"],
     ["My space"],
     ["Following", "heart"],
@@ -121,6 +121,8 @@ const paths = {
     ["Withdrawals", "wallet"],
     ["Creator studio", "panels-top-left"],
     ["Contact", "headphones"],
+    ["Profile", "settings"],
+    ["History", "history"],
   ],
   owner: [
     ["Management"],
@@ -132,6 +134,8 @@ const paths = {
     ["Work board", "clipboard-list"],
     ["Members", "users"],
     ["Verification", "badge-check"],
+    ["Arena videos", "video"],
+    ["Promotions", "megaphone"],
     ["Broadcasts", "megaphone"],
     ["Administration"],
     ["Channel & links", "youtube"],
@@ -261,9 +265,18 @@ function auth(register = false, owner = false) {
           ? field(
               "Referral code (optional)",
               "ref",
-              new URLSearchParams(location.search).get("ref") || "",
+              new URLSearchParams(location.search).get("ref") ||
+                sessionStorage.getItem("invite") ||
+                "",
               "text",
               "",
+            )
+          : "") +
+        (register
+          ? tick(
+              "reminders",
+              "Email me if my streak is at risk after 7 days",
+              false,
             )
           : ""),
       register ? "Create account" : owner ? "Access dashboard" : "Sign in",
@@ -302,6 +315,7 @@ function navigate(t) {
   if (
     [
       "Following",
+      "History",
       "My tournaments",
       "Rewards",
       "Withdrawals",
@@ -313,6 +327,7 @@ function navigate(t) {
   q = "";
   filter = ["Contact", "Tickets"].includes(t) ? "Active" : "All";
   tab = t;
+  if (t === "History") ytMode = "History";
   if (t === "YouTube") {
     ytLoaded = false;
     ytMode = "Trending";
@@ -395,10 +410,12 @@ function render() {
   app.innerHTML = `<aside>${logo}${menu}<div class="spacer"></div>${view === "public" ? whatsapp() : btn("Back to site", "public", "", "nav", "arrow-left") + btn("Sign out", "logout", "", "nav", "log-out")}</aside>
  <header>${btn("", "menu", "", "mob", "menu")}<div class="search">${i("search")}<input id="search" aria-label="Search" placeholder="${view === "public" ? "Search streams, tournaments, creators..." : "Search this workspace"}" value="${E(q)}"><kbd>/</kbd></div>
  <div class="right"></div>${view === "public" ? btn("Creator Studio", "nav", "Creator studio", "btn soft desktop", "video") : tag(view === "staff" ? "Staff desk" : view === "owner" ? "Owner console" : "Creator Studio")}
+ ${data.streak ? go(rupees(data.finance.wallet.available), "Withdrawals", "creditChip") + btn("🔥 " + data.streak.count, "streakInfo", "", "dailyChip") : ""}
  ${btn("", "bell", "", "circle " + (unread() ? "unread" : ""), "bell")}
  ${me ? btn(avatar(me) + "<span>" + E(me.name) + "</span>" + i("chevron-down"), "account", "", "profile row") : btn("Sign in", "login", "", "btn primary", "user")}</header>
- <main><div class="content"><div id="streakSlot" aria-live="polite"></div><div id="body"></div><footer class="between wrap">ArenaPass · ${data.live ? "Hosted pilot · Simulated transactions" : "Local preview · Sample events and streams"} ${view === "public" ? go("Contact support", "Contact", "plain") : btn("Back to website", "public", "", "plain")}</footer></div></main>`;
+ <main><div class="content"><div id="streakSlot" aria-live="polite"></div><div id="body"></div><footer class="between wrap">ArenaPass · Community ${view === "public" ? go("Contact support", "Contact", "plain") : btn("Back to website", "public", "", "plain")}</footer></div></main>`;
   body();
+  if (tab === "Home" && view === "public") setTimeout(homeCampaign, 250);
   if (tab === "YouTube" && !ytLoaded && !ytBusy) loadYT();
 }
 function body() {
@@ -472,16 +489,13 @@ function showOrders() {
 function hero() {
   const list = data.rooms.filter((r) => r.status === "Open");
   if (!list.length)
-    return head(
-      "Welcome to ArenaPass",
-      "Check back for the next open tournament.",
-    );
+    return `<section class="hero" style="--hero:url(/media/1.webp)"><div><div class="eyebrow">ArenaPass community</div><h1>Find your<br><span>next squad</span></h1><div class="controls">${go("Explore live", "Live streams", "btn primary")}${go("Tournaments", "Tournaments", "btn ghost")}</div></div></section>`;
   slide = (slide + list.length) % list.length;
   const r = list[slide];
   return `<section class="hero" style="--hero:url(/media/${r.art === "board" ? "3" : r.art}.webp)"><div>
  <div class="eyebrow">${i("trophy")} Featured tournament</div>
  <h1>${E(r.game)}<br><span>${E(r.title)}</span></h1>
- <div class="meta wrap"><span>${i("calendar-days")}${date(r.date)}</span><span>${i("users")}${r.cap} players</span><span>${i("ticket")}${r.fee ? "Paid · " + money(r.fee) + " demo" : closed(r) && r.verified && !r.winner ? "Free · No prize" : "Free · ₹5 if full"}</span></div>
+ <div class="meta wrap"><span>${i("calendar-days")}${date(r.date)}</span><span>${i("users")}${r.cap} players</span><span>${i("ticket")}${r.fee ? "Paid · " + money(r.fee) : closed(r) && r.verified && !r.winner ? "Free · No prize" : "Free · ₹5 if full"}</span></div>
  <div class="row wrap">${btn((r.joined ? "Registered" : "Join tournament") + i("arrow-right"), "room", r.id, "btn primary") || ""}${go("All tournaments", "Tournaments", "btn ghost")}</div></div>
  <div class="dots">${list
    .slice(0, 6)
@@ -508,7 +522,7 @@ function streamCard(v) {
  <div class="detail pad">${avatar(u)}<div><h3>${E(v.title)}</h3><span class="by">${E(u.name)}${["creator", "owner"].includes(u.role) ? i("badge-check", "verified") : ""}<i></i>${E(v.game)}</span></div></div></button>`;
 }
 function roomCard(r, manage = false) {
-  return `<button data-a="${manage ? "manage" : "room"}" data-key="${r.id}" class="card ${closed(r) ? "past" : ""}"><span class="shot">${photo(r)}<span class="status">${r.host === "host" ? "Official" : "Creator room"}</span><span class="views">${r.fee ? "Paid · " + money(r.fee) + " demo" : closed(r) && r.verified && !r.winner ? "Free · No prize" : "Free · ₹5 if full"}</span></span>
+  return `<button data-a="${manage ? "manage" : "room"}" data-key="${r.id}" class="card ${closed(r) ? "past" : ""}"><span class="shot">${photo(r)}<span class="status">${r.host === "host" ? "Official" : "Creator room"}</span><span class="views">${r.fee ? "Paid · " + money(r.fee) : closed(r) && r.verified && !r.winner ? "Free · No prize" : "Free · ₹5 if full"}</span></span>
  <div class="pad"><div class="between"><h3>${E(r.title)}</h3>${tag(closed(r) ? "Closed" : r.joined ? "Joined" : r.status)}</div><p>${E(r.game)} · ${E(r.mode)}</p><div class="between"><small>${date(r.date)}</small><small>${r.size > 1 ? r.count / r.size + "/" + r.cap / r.size + " teams" : r.count + "/" + r.cap + " players"}</small></div><div class="progress"><div style="width:${(100 * r.count) / r.cap}%"></div></div></div></button>`;
 }
 const follows = (c) => me?.follows?.includes(c.id);
@@ -516,19 +530,30 @@ function membershipButton(id) {
   const active = data.memberships?.some(
     (m) => m.user === me?.id && m.creator === id && m.until > Date.now(),
   );
-  return active
-    ? tag("Member · demo")
-    : btn("Membership", "membership", id, "btn soft", "star");
+  return active ? tag("Member") : "";
 }
 function creatorCard(c) {
-  return `<div class="panel"><div class="row">${avatar(c)}<div><b>${E(c.name)} ${c.role === "creator" ? i("badge-check", "verified") : ""} ${c.loyal ? tag("Loyalty") : ""}</b><br><small>${c.followers} followers · ArenaPass</small></div></div><br><div class="controls">${btn("View channel", "creator", c.id)}${c.id === me?.id ? "" : btn(follows(c) ? "Following" : "Follow", "follow", c.id, "btn soft")}${c.id !== me?.id ? membershipButton(c.id) : ""}</div></div>`;
+  return `<div class="panel"><div class="row">${avatar(c)}<div><b>${E(c.name)} ${c.role === "creator" ? i("badge-check", "verified") : ""} ${c.loyal ? tag("Loyalty") : ""}</b><br><small>${E(c.bio || "")}<br>${c.followers} followers · ArenaPass</small></div></div><br><div class="controls">${btn("View channel", "creator", c.id)}${c.id === me?.id ? "" : btn(follows(c) ? "Following" : "Follow", "follow", c.id, "btn soft")}${c.id !== me?.id ? membershipButton(c.id) : ""}</div></div>`;
 }
 function videos() {
   const { channel, videos } = data.config;
   if (!channel)
-    return empty(
-      "The official channel has not been linked yet. Public uploads will appear here.",
-    );
+    return videos.length
+      ? grid(
+          videos
+            .map((x) =>
+              ytCard({
+                id: x.video,
+                title: x.title,
+                channel: "ArenaPass",
+                kind: x.kind,
+              }),
+            )
+            .join(""),
+        )
+      : empty(
+          "The official channel has not been linked yet. Public uploads will appear here.",
+        );
   return (
     panel(
       "Official uploads",
@@ -590,11 +615,7 @@ function page() {
     case "Home":
       return (
         hero() +
-        line(
-          "Squad captain guide",
-          "Slots, room access and reporting",
-          '<a class="btn" href="/play-guide">Read guide</a>',
-        ) +
+        communityFeed() +
         adStrip() +
         (data.rooms.some((r) => r.status === "Live")
           ? section("Live tournaments", "trophy", "Tournaments") +
@@ -622,6 +643,10 @@ function page() {
         grid(creators.slice(0, 3).map(creatorCard).join("")) +
         section("From YouTube", "youtube", "YouTube") +
         videos()
+      );
+    case "History":
+      return (
+        head("Watch history", "Videos you opened on ArenaPass") + ytContent()
       );
     case "YouTube":
       return youtubePage();
@@ -661,8 +686,8 @@ function page() {
       return (
         head(
           "Live streams",
-          "Watch and chat with the community. Sample rooms use recorded clips and demo counts.",
-          btn("Go live", "shareLive", "", "btn primary", "radio"),
+          "Watch and chat with the community. Share a public broadcast or join a channel.",
+          streamButton(),
         ) +
         choices(["All", ...new Set(streams.map((v) => v.game))]) +
         grid(
@@ -714,7 +739,9 @@ function page() {
       return (
         head(
           tab,
-          "Follow hosts here to build your personal feed.",
+          tab === "Following"
+            ? (me.follows || []).length + " channels followed"
+            : "Follow hosts here to build your personal feed.",
           go(
             me?.role === "creator" ? "My studio" : "Become a creator",
             "Creator studio",
@@ -722,11 +749,12 @@ function page() {
           ),
         ) +
         grid(
-          creators
+          (tab === "Following" ? data.people : creators)
             .filter((c) => tab === "Creators" || follows(c))
             .map(creatorCard)
             .join("") || empty("Follow a creator to see their channel here."),
         ) +
+        (tab === "Following" ? communityFeed(true) : "") +
         section("Streams", "radio") +
         grid(
           streams
@@ -765,7 +793,7 @@ function page() {
                 .map((m) =>
                   line(
                     "Membership · " + E(person(m.creator).name),
-                    "Demo · ends " + date(m.until),
+                    "Ends " + date(m.until),
                     tag(m.until > Date.now() ? "Active" : "Expired"),
                   ),
                 )
@@ -773,6 +801,14 @@ function page() {
               form(
                 "profile",
                 field("Display name", "name", me.name) +
+                  field(
+                    "Public bio",
+                    "bio",
+                    me.bio,
+                    "text",
+                    'maxlength="160"',
+                  ) +
+                  avatarPicker() +
                   field("Mobile (optional)", "mobile", me.mobile, "tel", ""),
                 "Save profile",
               ),
@@ -862,7 +898,7 @@ function review() {
               ? '<a class="plain" target="_blank" rel="noopener" href="' +
                 E(u.channel) +
                 '">Check channel ↗</a>'
-              : "Demo account") +
+              : "Channel unavailable") +
             (u.promo
               ? '<br><a class="plain" target="_blank" rel="noopener" href="https://www.youtube.com/watch?v=' +
                 u.promo +
@@ -958,10 +994,8 @@ function management() {
         section("Performance", "chart-no-axes-combined") +
         grid(
           panel(
-            owner
-              ? "Demo activity · 7 days"
-              : "Sample & recorded share · 7 days",
-            `<div class="bars">${values.map((n, j) => `<div title="${money(n)}" style="height:${Math.max(2, (100 * n) / Math.max(...values, 1))}%"><span>${new Date(Date.now() - (6 - j) * 864e5).getDate()}</span></div>`).join("")}</div><small>Demo amounts in ₹ · ${total} total room slots taken, including samples</small>`,
+            owner ? "Account activity · 7 days" : "Recorded share · 7 days",
+            `<div class="bars">${values.map((n, j) => `<div title="${money(n)}" style="height:${Math.max(2, (100 * n) / Math.max(...values, 1))}%"><span>${new Date(Date.now() - (6 - j) * 864e5).getDate()}</span></div>`).join("")}</div><small>${total} room slots taken</small>`,
           ) +
             panel(
               "Quick actions",
@@ -1192,9 +1226,9 @@ function createRoom() {
             ),
           "two",
         ) +
-        sel("Entry", "entry", ["Free", "Paid · simulation"]) +
+        sel("Entry", "entry", ["Free"]) +
         '<div hidden id="fee">' +
-        field("Demo amount in ₹", "fee", 0, "number") +
+        field("Entry amount in ₹", "fee", 0, "number") +
         "</div>" +
         field("Room ID / key (optional)", "secret", "", "text", "") +
         area("Rules", "rules", "Fair play. Join with your registered game ID."),
@@ -1251,7 +1285,7 @@ function watchNow(v) {
     r = data.rooms.find((t) => t.host === v.host && t.status === "Open");
   pop(
     v.title,
-    `<div class="watch"><div><div class="controls watchbar">${btn("Portrait", "orientation")}${btn("Theater", "cinema")}${btn("Reload", "reload")}</div>${player(v.video)}${line(E(c.name), '<span id="count">' + v.viewers + "</span> watching on ArenaPass", c.id === me?.id ? "" : btn(follows(c) ? "Following" : "Follow", "follow", c.id, "btn soft"))}${c.id !== me?.id ? membershipButton(c.id) : ""}${r ? line(E(r.title), E(r.game), btn("Register", "room", r.id)) : ""}${v.sample ? hint("Demo room · public sample clip and simulated viewers.") : ""}</div><div class="stack"><div class="between"><h3>Live chat</h3><span id="modeChat"></span></div><div id="pinned"></div><div class="comments"></div>${me ? form("chat", field("ArenaPass only", "message", "", "text", 'required maxlength="240" placeholder="Send a message"') + (me.id === v.host ? "" : sel("Superchat", "amount", ["Off", 10, 20, 50, 100, 200, 1000])), "Send", v.id) : btn("Sign in to chat", "login", "", "btn primary")}</div></div>`,
+    `<div class="watch"><div><div class="controls watchbar">${btn("Portrait", "orientation")}${btn("Theater", "cinema")}${btn("Reload", "reload")}</div>${player(v.video)}${line(E(c.name), '<span id="count">' + v.viewers + "</span> watching on ArenaPass", c.id === me?.id ? btn("Stop live", "end", v.id, "btn primary") : btn(follows(c) ? "Following" : "Follow", "follow", c.id, "btn soft"))}${c.id !== me?.id ? membershipButton(c.id) : ""}${r ? line(E(r.title), E(r.game), btn("Register", "room", r.id)) : ""}${v.sample ? hint("Recorded clip") : ""}</div><div class="stack"><div class="between"><h3>Live chat</h3><span id="modeChat"></span></div><div id="pinned"></div><div class="comments"></div>${me ? form("chat", field("ArenaPass only", "message", "", "text", 'required maxlength="240" placeholder="Send a message"'), "Send", v.id) : btn("Sign in to chat", "login", "", "btn primary")}</div></div>`,
     true,
   );
   if (v.format === "Portrait") {
@@ -1273,6 +1307,8 @@ function refreshChat() {
   $("#modeChat").innerHTML = can
     ? btn(v.limited ? "Followers only" : "Everyone", "chatMode", "", "btn soft")
     : tag(v.limited ? "Followers only" : "Everyone");
+  if (can || v.mods?.includes(me?.id))
+    $("#modeChat").innerHTML += btn("Manage", "modList", "", "plain");
   const pin = data.chat.find((x) => x.id === v.pin);
   $("#pinned").innerHTML = pin
     ? hint("Pinned · " + E(person(pin.user).name) + " — " + E(pin.message))
@@ -1282,10 +1318,7 @@ function refreshChat() {
     html =
       data.chat
         .filter((c) => c.stream === watch)
-        .map(
-          (c) =>
-            `<p class="${c.member ? "green" : ""}"><b>${c.member ? "★ " : ""}${E(person(c.user).name)}</b> ${c.tip ? tag(money(c.tip) + " demo") : ""} ${E(c.message)} ${can ? btn(c.id === v.pin ? "Unpin" : "Pin", "pin", c.id, "plain") : ""}</p>`,
-        )
+        .map((c) => chatLine(v, c, can))
         .join("") || "<small>Start the conversation.</small>";
   if (el.dataset.cache !== html) {
     el.dataset.cache = html;
@@ -1349,6 +1382,7 @@ document.addEventListener("submit", async (e) => {
       b.file = b.file.size ? await resize(b.file) : voice;
     }
     await api(act, b);
+    if (a === "campaign") return done("Request sent for review. No charge.");
     if (a === "roomChat") return openTalk(b.id);
     if (a === "reply") {
       filter = "Active";
@@ -1364,6 +1398,7 @@ document.addEventListener("submit", async (e) => {
       render();
       return roomDialog(room(b.id), a !== "proof");
     }
+    if (a === "register") sessionStorage.removeItem("invite");
     if (a === "register" && data.mailEnabled && !me.googleVerified) {
       await workspace("public");
       return emailBox();
@@ -1458,8 +1493,17 @@ document.addEventListener("click", async (e) => {
         return workspace("public");
       case "nav":
         return navigate(k);
-      case "close":
-        return close();
+      case "close": {
+        const video = !!$("#modal iframe");
+        close();
+        if (video && tab === "YouTube") paintYT();
+        else if (
+          video &&
+          ["Home", "Arena videos", "History", "Following"].includes(tab)
+        )
+          body();
+        return;
+      }
       case "login":
       case "register":
         return auth(a === "register");
@@ -1525,7 +1569,13 @@ document.addEventListener("click", async (e) => {
                                   "btn primary",
                                 )
                               : t.room
-                                ? btn("View room", "room", t.room)
+                                ? room(t.room)?.needsProof
+                                  ? btn(
+                                      "Upload screenshot",
+                                      "uploadResult",
+                                      t.room,
+                                    )
+                                  : btn("View room", "room", t.room)
                                 : "",
               ),
             )
@@ -1536,6 +1586,7 @@ document.addEventListener("click", async (e) => {
       case "video":
         return openYT(k);
       case "ytmode":
+        if (k === "Following") return navigate("Following");
         ytMode = k;
         ytQuery = "";
         ytVersion++;
@@ -1641,7 +1692,7 @@ document.addEventListener("click", async (e) => {
         return createRoom();
       case "copy":
         await navigator.clipboard.writeText(
-          location.origin + "/app?ref=" + me.id,
+          location.origin + "/app?ref=" + me.invite,
         );
         return toast("Invite copied");
       case "member": {
@@ -1728,6 +1779,7 @@ document.addEventListener("click", async (e) => {
         await api(a, { id: k });
         break;
       default:
+        if (await updates(a, k, target)) return;
         return await extraClick(a, k, target);
     }
     done();
@@ -1787,13 +1839,21 @@ async function start() {
     googleEmail = (await (await fetch("/google-email")).json()).email || "";
     auth(true);
   }
-  if (location.search.includes("ref=") && !me) auth(true);
+  if (location.search.includes("ref=") && !me) {
+    sessionStorage.setItem(
+      "invite",
+      new URLSearchParams(location.search).get("ref") || "",
+    );
+    auth(true);
+  }
   roomAlert();
   setInterval(async () => {
     try {
       const stateKey = () =>
         JSON.stringify([
           data.streak,
+          data.ads,
+          data.posts,
           data.tasks,
           data.me?.role,
           data.rooms,
@@ -1859,6 +1919,8 @@ async function start() {
           "Work board",
           "My tasks",
           "Live streams",
+          "Past tournaments",
+          "Promotions",
           "Tournaments",
           "Overview",
           "Activity log",

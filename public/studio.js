@@ -34,7 +34,7 @@ const closed = (r) => ["Completed", "Cancelled"].includes(r.status);
 const team = (r) => r.size || 1;
 const steps = (n) =>
   '<div class="steps">' +
-  ["Slot", "Roster", "Checkout", "Room"]
+  ["Slot", "Roster", "Review", "Room"]
     .map(
       (v, j) =>
         '<span class="' +
@@ -49,7 +49,7 @@ const steps = (n) =>
   "</div>";
 const price = (r) =>
   '<div class="cost"><div><small>' +
-  (r.fee ? "PAID ENTRY · DEMO" : "FREE ENTRY") +
+  (r.fee ? "PAID ENTRY" : "FREE ENTRY") +
   "</small><strong>" +
   (r.fee ? money(r.fee) + " / player" : "₹0") +
   "</strong></div><div><small>" +
@@ -74,6 +74,15 @@ function roomDialog(r, manage = false) {
     reviewer = manage && ["staff", "owner"].includes(view);
   let html =
     price(r) +
+    (!ended
+      ? hint(
+          "Mobile only · " +
+            E(
+              data.games[r.game]?.find((x) => x[0] === r.mode)?.[3] || r.rules,
+            ) +
+            ' · <a class="plain" target="_blank" href="/play-guide">Booking guide ↗</a>',
+        )
+      : "") +
     talkBtn(r) +
     (!r.fee
       ? hint(
@@ -304,32 +313,36 @@ function roomDialog(r, manage = false) {
           date(r.finished + 1800000),
           tag(p.proof ? "Submitted" : "Proof required"),
         ) +
-        (Date.now() < r.finished + 1800000
-          ? form(
-              "proof",
-              grid(
-                field(
-                  t > 1 ? "Team rank" : "Rank",
-                  "rank",
-                  "",
-                  "number",
-                  'required min="1" max="' + r.cap / t + '"',
-                ) +
-                  field(
-                    t > 1 ? "Team kills" : "Kills",
-                    "kills",
-                    0,
-                    "number",
-                    'required min="0"',
-                  ),
-                "two",
-              ) + fileInput(),
-              "Send result",
-              r.id,
-            )
-          : hint(
-              "Submission closed. Missing evidence is ineligible for prizes.",
-            ));
+        (p.proof
+          ? hint("Your screenshot is on file.")
+          : p.dq
+            ? hint("Entry disqualified.")
+            : Date.now() < r.finished + 1800000
+              ? form(
+                  "proof",
+                  grid(
+                    field(
+                      t > 1 ? "Team rank" : "Rank",
+                      "rank",
+                      "",
+                      "number",
+                      'required min="1" max="' + r.cap / t + '"',
+                    ) +
+                      field(
+                        t > 1 ? "Team kills" : "Kills",
+                        "kills",
+                        0,
+                        "number",
+                        'required min="0"',
+                      ),
+                    "two",
+                  ) + fileInput(),
+                  "Send result",
+                  r.id,
+                )
+              : hint(
+                  "Submission closed. Missing evidence is ineligible for prizes.",
+                ));
     if (past)
       html += line(
         "Fair play",
@@ -344,15 +357,16 @@ function roomDialog(r, manage = false) {
     r.date > Date.now() &&
     r.host !== me?.id
   ) {
-    html +=
-      "<br>" +
-      btn(
-        me ? "Choose your slot" : "Sign in to register",
-        me ? "slots" : "login",
-        r.id,
-        "btn primary full",
-        "ticket",
-      );
+    html += r.fee
+      ? hint("Paid registration is paused.")
+      : "<br>" +
+        btn(
+          me ? "Choose your slot" : "Sign in to register",
+          me ? "slots" : "login",
+          r.id,
+          "btn primary full",
+          "ticket",
+        );
   } else
     html += line(
       "Registration closed",
@@ -551,29 +565,11 @@ function checkout(b) {
       ) +
       form(
         "join",
-        (r.fee
-          ? data.stage
-            ? hint(
-                "Paytm staging checkout. After returning, open Check payments and select Verify. No real charge.",
-              )
-            : sel("Test payment", "method", [
-                "Wallet",
-                "Paytm / UPI simulation",
-              ]) +
-              hint(
-                "Wallet balance " +
-                  rupees(data.finance.wallet.available) +
-                  ". Paytm simulator is offline. No real charge or UPI request.",
-              )
-          : "") +
-          tick(
-            "agree",
-            "I understand my slot is confirmed only after submission.",
-          ),
-        r.fee
-          ? (data.stage ? "Paytm staging · " : "Confirm demo payment · ") +
-              money(r.fee * team(r))
-          : "Confirm free slot",
+        tick(
+          "agree",
+          "I understand my slot is confirmed only after submission.",
+        ),
+        "Confirm free slot",
         r.id,
       ),
   );
@@ -588,7 +584,7 @@ function reviewPage() {
   return (
     head(
       "Match review",
-      "Verify test entries, inspect proof and request missing information.",
+      "Review entries, inspect proof and request missing information.",
     ) +
     choices(["All", "Active", "Pending", "Verified"]) +
     panel(
@@ -832,47 +828,21 @@ function creatorEarn() {
     panel(
       "Credits & spending",
       data.finance.cashLedger
-        .map((x) => line(E(x.reason), date(x.time), tag(rupees(x.delta))))
+        .map((x) =>
+          line(
+            x.reason === "Starting test balance (demo)"
+              ? "Excluded · Former starting credit"
+              : E(x.reason),
+            date(x.time),
+            tag(rupees(x.delta)),
+          ),
+        )
         .join(""),
     )
   );
 }
-function promotion() {
-  return (
-    head("Promotions", "Sponsor your channel on ArenaPass.") +
-    grid(
-      panel(
-        "Five-day campaign",
-        form(
-          "campaign",
-          field("Headline", "title") +
-            field("YouTube video link", "url", "", "url") +
-            hint(
-              "₹500 demo • 5,000 unique ArenaPass opens target. No guaranteed YouTube views or real charge.",
-            ),
-          "Start demo campaign",
-        ),
-      ) +
-        panel(
-          "Campaign history",
-          data.ads
-            .filter((a) => a.creator === me.id)
-            .map(
-              (a) =>
-                line(
-                  E(a.title),
-                  date(a.until),
-                  tag(a.until > Date.now() ? "Running" : "Ended"),
-                ) + meter("Unique opens", a.count, 5000),
-            )
-            .join("") || empty("No campaigns yet."),
-        ),
-      "two",
-    )
-  );
-}
 function adStrip() {
-  const ad = data.ads.find((v) => v.until > Date.now() && v.count < 5000);
+  const ad = nextCampaign();
   return ad
     ? '<div class="sponsor"><img width="92" alt="" src="https://i.ytimg.com/vi/' +
         ad.video +
@@ -935,10 +905,7 @@ function finances() {
   const rooms = data.rooms.filter((r) => r.fee && r.status !== "Cancelled"),
     pool = rooms.reduce((n, r) => n + r.players.length * r.size * r.fee, 0);
   return (
-    head(
-      "Finance",
-      "Local simulations only. Sample data is excluded from totals.",
-    ) +
+    head("Finance", "Read-only activity · Payments paused.") +
     grid(
       stat("Recorded ad revenue", money(gross), "radio") +
         stat("Creator credits", money(share), "users") +
@@ -987,28 +954,7 @@ function finances() {
             line(
               "Recorded " + money(g),
               "Creator " + money(h) + " · Owner " + money(g - h),
-            ) +
-              form(
-                "revenue",
-                field(
-                  "Website ads · ₹ · " +
-                    Math.round(x.rate * 100) +
-                    "% to creator",
-                  "amount",
-                  100,
-                  "number",
-                ),
-                "Record demo income",
-                x.id,
-              ) +
-              (x.recent >= 10000
-                ? form(
-                    "bonus",
-                    field("Milestone · ₹1,000–5,000", "amount", 1000, "number"),
-                    "Grant reward",
-                    x.id,
-                  )
-                : ""),
+            ) + hint("Payment actions paused."),
           );
         })
         .join(""),
@@ -1174,34 +1120,23 @@ function newPage() {
         grid(
           (view === "public" ? data.rooms : mine())
             .filter(closed)
-            .map((r) => roomCard(r, view !== "public"))
-            .join("") || empty("No past tournaments yet."),
-        )
-      );
-    case "Game guide":
-      return (
-        head(
-          "Game guide",
-          "Mobile room presets. Confirm supported modes and limits in your game before publishing.",
-        ) +
-        grid(
-          Object.entries(data.games)
-            .map(([game, modes]) =>
-              panel(
-                E(game),
-                modes
-                  .map(([title, n, t, desc]) =>
-                    line(
-                      E(title),
-                      E(desc) + " · " + n + " players",
-                      tag(n / t + " × " + t),
-                    ),
-                  )
-                  .join(""),
-              ),
+            .map(
+              (r) =>
+                "<div>" +
+                roomCard(r, view !== "public") +
+                (r.needsProof
+                  ? btn(
+                      "Upload screenshot · Rank & kills",
+                      "uploadResult",
+                      r.id,
+                      "btn primary full",
+                    )
+                  : r.registration?.proof
+                    ? tag("Screenshot submitted")
+                    : "") +
+                "</div>",
             )
-            .join(""),
-          "two",
+            .join("") || empty("No past tournaments yet."),
         )
       );
   }
@@ -1260,7 +1195,7 @@ async function extraClick(a, k, target) {
     case "impression": {
       const video = data.ads.find((x) => x.id === k).video;
       if (me) await api("impression", { id: k });
-      return pop("Sponsored video", player(video), true);
+      return openYT(video);
     }
     case "showPass": {
       const input = target.previousElementSibling;
@@ -1290,27 +1225,6 @@ async function extraClick(a, k, target) {
       await api(a, { id: watch, comment: k });
       refreshChat();
       return;
-    case "membership":
-      if (!me) return auth();
-      target.outerHTML =
-        '<div class="plans">' +
-        [59, 100, 500, 5000]
-          .map((price) =>
-            btn(money(price), "planChoice", k + ":" + price, "btn soft"),
-          )
-          .join("") +
-        "<small>30 days · Green name & comments · Demo</small></div>";
-      return;
-    case "planChoice": {
-      const [id, amount] = k.split(":");
-      if (!confirm("Activate ₹" + amount + " demo membership?")) return;
-      await api("membership", { id, amount });
-      if (watch) {
-        target.closest(".plans").outerHTML = membershipButton(id);
-        return refreshChat();
-      }
-      return done("Membership activated");
-    }
     case "shareLive":
       if (!me) return auth();
       return pop(
@@ -1350,6 +1264,7 @@ function nativePage() {
       "Watch community videos hosted by ArenaPass.",
       go("Rewards", "Rewards"),
     ) +
+    officialVideos() +
     adStrip() +
     (me
       ? meter(
@@ -1532,7 +1447,7 @@ function workBoard() {
             line(
               E(x.title) + " · " + E(person(x.worker).name),
               x.count + " checks · " + date(x.time),
-              tag(money(x.paise / 100) + " demo"),
+              tag(money(x.paise / 100)),
             ),
           )
           .join("") || empty("Credits appear after settlement.")),

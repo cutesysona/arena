@@ -56,6 +56,7 @@ global.fetch=async(url,opts)=>{
 const child = spawn(process.execPath, ["-r", "./mock.cjs", "server.js"], {
   cwd: dir,
   env: {
+    ARENA_TEST_FIXTURES: "1",
     ...process.env,
     NODE_PATH: path.resolve("node_modules"),
     PORT: "0",

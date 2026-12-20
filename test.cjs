@@ -19,6 +19,7 @@ const proc = spawn(
   ["--require", path.join(dir, "clock.cjs"), path.join(dir, "server.js")],
   {
     env: {
+      ARENA_TEST_FIXTURES: "1",
       ...process.env,
       PORT: "0",
       OWNER_PASSWORD: "ExampleTestOwner!",
@@ -175,6 +176,8 @@ async function main() {
   assert(m.notices.some((x) => x.message.includes("Superchat")));
   m = await call("m", "app", "membership", { id: "host", amount: 59 });
   assert(m.memberships.length === 1);
+  assert.equal(m.ledger.find((x) => x.type === "Membership").share, 41.3);
+  assert.equal(m.ledger.find((x) => x.type === "Superchat").share, 7);
   await call("m", "app", "membership", { id: "host", amount: 59 }, 400);
   m = await call("m", "app", "history", { video: "ycy2-K_M4gk" });
   assert.equal(m.finance.history.length, 1);
@@ -280,7 +283,10 @@ async function main() {
   await creator("manage", { id: match, status: "Completed" });
   const file =
     "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+  assert((await call("new1", "app", "state")).rooms[0].needsProof);
+  assert(!(await call("anon", "app", "state")).rooms[0].needsProof);
   await call("new1", "app", "proof", { id: match, rank: 1, kills: 3, file });
+  assert(!(await call("new1", "app", "state")).rooms[0].needsProof);
   await call("new4", "app", "proof", { id: match, rank: 4, kills: 0, file });
   await admin("cashback", { id: match, user: members[3] });
   await admin("cashback", { id: match, user: members[3] }, 400);

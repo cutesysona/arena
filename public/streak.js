@@ -34,7 +34,7 @@ function reminderSettings() {
       "Daily streak reminders",
       line(
         "Your streak is at risk",
-        "We’ll remind you at 6 pm IST if you checked in yesterday but haven’t claimed today’s coins.",
+        "After 7 consecutive check-ins, get a reminder at 6 pm IST if you haven’t checked in that day.",
         btn("Preview", "previewStreak"),
       ) +
         line(

@@ -5,19 +5,25 @@ function walletPage() {
   const f = data.finance,
     w = f.wallet;
   return (
-    head("Withdrawals", "Request and track simulated payouts.") +
-    '<div class="walletHero"><div><p>Available to withdraw</p><b>' +
+    head("Withdrawals", "Read-only records · Payments are paused.") +
+    '<div class="walletHero"><div><p>Account balance</p><b>' +
     rupees(w.available) +
     "</b><small>₹" +
     w.minimum +
     " minimum · 10% service fee</small></div>" +
-    btn("Request withdrawal", "withdrawDialog", "", "btn primary", "wallet") +
+    tag("Withdrawals paused") +
     "</div><br>" +
     grid(
       stat("Held for review", rupees(w.held), "clock") +
         stat("Total credited", rupees(w.total), "wallet") +
-        stat("Paid (demo)", rupees(w.net), "check-circle"),
+        stat("Paid net", rupees(w.net), "check-circle"),
     ) +
+    (w.excluded
+      ? hint(
+          rupees(w.excluded) +
+            " of old test credit is excluded. Previous holds remain in the audit trail.",
+        )
+      : "") +
     meter("Next withdrawal", w.available / 100, w.minimum, "₹") +
     (me.role === "creator"
       ? hint(
@@ -33,7 +39,15 @@ function walletPage() {
     panel(
       "Credits",
       f.cashLedger
-        .map((x) => line(E(x.reason), date(x.time), tag(rupees(x.delta))))
+        .map((x) =>
+          line(
+            x.reason === "Starting test balance (demo)"
+              ? "Excluded · Former starting credit"
+              : E(x.reason),
+            date(x.time),
+            tag(rupees(x.delta)),
+          ),
+        )
         .join("") || empty("No credits yet."),
     )
   );
@@ -62,15 +76,7 @@ function payoutDetail(r) {
   const history = r.events
     .map((x) => line(stateTag(x.status), date(x.time) + " · " + E(x.note)))
     .join("");
-  const actions =
-    view === "owner" && ["Pending", "Approved"].includes(r.status)
-      ? '<div class="controls">' +
-        (r.status === "Pending"
-          ? btn("Approve", "decision", r.id + ":Approved", "btn primary")
-          : btn("Mark paid", "decision", r.id + ":Paid", "btn primary")) +
-        btn("Reject", "decision", r.id + ":Rejected") +
-        "</div>"
-      : "";
+  const actions = hint("Payout changes are paused.");
   pop(
     "Withdrawal details",
     meter(
@@ -91,41 +97,7 @@ function payoutDetail(r) {
   );
 }
 function withdrawalDialog() {
-  pop(
-    "Request withdrawal",
-    hint("Local demonstration only. No money will be transferred.") +
-      "<br>" +
-      form(
-        "withdraw",
-        field(
-          "Amount in ₹",
-          "amount",
-          data.finance.wallet.minimum,
-          "number",
-          'required min="100" step="0.01" max="' +
-            data.finance.wallet.available / 100 +
-            '"',
-        ) +
-          field(
-            "Masked payout label",
-            "destination",
-            data.finance.wallet.bank ? "Bank ending 1234" : "UPI ending 1234",
-            "text",
-            'required maxlength="60"',
-          ) +
-          (me.role === "creator"
-            ? tick(
-                "emergency",
-                "Emergency · ₹5,000 minimum, once per month",
-                false,
-              )
-            : "") +
-          hint("Masked demo label only. Bank label after ₹50,000 paid net.") +
-          '<div id="netcalc" class="hint"></div>',
-        "Submit request",
-      ),
-  );
-  updateNet();
+  toast("Payments paused");
 }
 function updateNet() {
   const input = $("#modal [name=amount]"),
@@ -149,7 +121,7 @@ function queuePage() {
   return (
     head(
       "Payout approval queue",
-      "Review and track demo user and creator withdrawals.",
+      "Read-only · Review old credits before processing any requests.",
     ) +
     grid(
       stat(
@@ -188,7 +160,7 @@ function queuePage() {
       "Withdrawal queue",
       list.map(payoutRow).join("") || empty("No requests in this status."),
     ) +
-    section("Test balances", "users") +
+    section("Balances", "users") +
     panel(
       "Accounts",
       f.accounts
@@ -196,7 +168,7 @@ function queuePage() {
           line(
             E(a.name) + " · " + a.role,
             rupees(a.available) + " available · " + a.points + " coins",
-            btn("Add demo credit", "credit", a.id),
+            a.excluded ? tag("Review old credit") : "",
           ),
         )
         .join("") || empty("No accounts."),
@@ -212,8 +184,8 @@ function pointsPage() {
     f.points.toLocaleString("en-IN") +
     " <small>PTS</small></b><small>" +
     f.tier +
-    " tier · 10 coins = ₹1 demo credit</small></div>" +
-    btn("Redeem coins", "redeemDialog", "", "btn primary", "gift") +
+    " tier · 10 coins = ₹1 equivalent</small></div>" +
+    tag("Redemption paused") +
     "</div><br>" +
     grid(
       stat("Tier", f.tier, "award") +
@@ -221,6 +193,8 @@ function pointsPage() {
         stat("Redeemable", money(Math.floor(f.points / 100) * 10), "wallet"),
     ) +
     meter("Coin redemption · 100 coins = ₹10", f.points, 100) +
+    streakDays() +
+    inviteBox() +
     reminderSettings() +
     section("Earn coins", "zap") +
     grid(
@@ -259,7 +233,7 @@ function pointsPage() {
             line(
               "+50 coins",
               "First signup immediately, then 20 active days each. Max 10 per 30 days.",
-              btn("Copy invite", "copy"),
+              btn("Copy link", "copy"),
             ) +
             data.referrals
               .map((r) => line(E(r.name), r.days + "/20 days"))
