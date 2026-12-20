@@ -1,0 +1,16 @@
+{
+  "name": "arenapass",
+  "private": true,
+  "version": "4.4.0",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js",
+    "test": "node test.cjs && node test-modules.cjs && node test-startup.cjs && node test-streak.cjs && node test-hosted.cjs && node test-services.cjs"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "paytmchecksum": "1.5.1"
+  }
+}

@@ -1,0 +1,31 @@
+ArenaPass 4.4 — Start here
+=========================
+1. Extract the full ZIP. Do not run files from inside the ZIP.
+2. Install Node.js 24 or newer (nodejs.org) if needed.
+3. Double-click Start-Windows.cmd. Leave the terminal open.
+4. The website opens in your browser. If it does not, copy the
+   User dashboard link shown in the terminal.
+
+In VS Code: open the folder containing package.json and server.js,
+choose Terminal > New Terminal, then type npm run dev.
+For provider tests run npm.cmd ci --ignore-scripts and npm.cmd test first.
+Read ArenaPass_Go_Live.md for private GitHub and Render setup.
+
+Port 3000 busy? ArenaPass automatically selects an available port.
+Use the actual links printed in the terminal instead of guessing.
+
+Owner: open the Owner dashboard link printed in the terminal.
+Owner ID: owner
+Password: generated and printed when a new database is created.
+Keep it private. To reset, stop the server and run:
+node server.js --reset-owner
+Then restart the server.
+
+Creator test login: sona@example.test / CreatorDemo24!
+User: create a new test account on the user dashboard.
+
+Press Ctrl+C in the running terminal to stop the server.
+
+The platform is a local development demo. Payments, points and
+memberships are simulated, not real money. Read README.md for
+YouTube API key setup, live broadcasts and staff setup.

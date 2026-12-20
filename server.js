@@ -1,0 +1,1256 @@
+// ArenaPass • Node 24+, no package install required
+if (Number(process.versions.node.split(".")[0]) < 24) {
+  console.error(
+    "ArenaPass needs Node.js 24 or newer. Install it, then reopen this terminal.",
+  );
+  process.exit(1);
+}
+const http = require("node:http"),
+  fs = require("node:fs"),
+  crypto = require("node:crypto");
+const { DatabaseSync } = require("node:sqlite"),
+  games = require("./games.json");
+process.chdir(__dirname);
+if (fs.existsSync(".env")) process.loadEnvFile(".env");
+const Google = require("./lib/google"),
+  Arena = require("./lib/arena"),
+  Finance = require("./lib/finance"),
+  YouTube = require("./lib/youtube"),
+  { allows } = require("./lib/roles");
+const Mail = require("./lib/mail"),
+  Pay = require("./lib/paytm"),
+  Ads = require("./lib/ads");
+const Work = require("./lib/work"),
+  live = process.env.ARENA_LIVE === "1",
+  origin = live ? process.env.ARENA_URL : null;
+if (
+  live &&
+  (!origin ||
+    !origin.startsWith("https://") ||
+    new URL(origin).origin !== origin ||
+    (process.env.OWNER_PASSWORD || "").length < 16)
+)
+  throw Error(
+    "Configure HTTPS ARENA_URL without trailing slash and OWNER_PASSWORD (16+ characters)",
+  );
+const explicitPort =
+  typeof process.env.PORT === "string" && process.env.PORT.trim() !== "";
+let port = explicitPort ? Number(process.env.PORT) : 3000;
+let root = "http://127.0.0.1:" + port;
+if (!Number.isInteger(port) || port < 0 || port > 65535) {
+  console.error(
+    "PORT must be an integer from 0 to 65535. Use 0 for any available port.",
+  );
+  process.exit(1);
+}
+// Keep one writer per project folder. SQLite releases this OS lock on exit,
+// even when the terminal is closed unexpectedly. This is separate from user data.
+const dataDir = process.env.ARENA_DATA_DIR || "/data";
+const instanceLock = new DatabaseSync(
+  live ? dataDir + "/lock.sqlite" : ".arena-instance.sqlite",
+);
+try {
+  instanceLock.exec("PRAGMA busy_timeout=0; BEGIN IMMEDIATE");
+} catch (error) {
+  if (/locked|busy/i.test(error.message)) {
+    console.error(
+      "ArenaPass is already running from this folder. Open the URL printed in the first terminal, or stop it with Ctrl+C before restarting.",
+    );
+  } else {
+    console.error("Could not lock the project folder: " + error.message);
+  }
+  instanceLock.close();
+  process.exit(1);
+}
+process.once("exit", () => instanceLock.close());
+const id = () => crypto.randomBytes(18).toString("hex"),
+  now = () => Date.now(),
+  day = 86400000;
+const hash = (pass, salt = id()) =>
+  salt + ":" + crypto.scryptSync(pass, salt, 64).toString("hex");
+function check(ok, error = "Permission denied") {
+  if (!ok) throw Error(error);
+}
+const db = new DatabaseSync(live ? dataDir + "/arena.sqlite" : "arena.sqlite");
+db.exec("CREATE TABLE IF NOT EXISTS arena(id INTEGER PRIMARY KEY,data TEXT)");
+function seed() {
+  const password =
+    process.env.OWNER_PASSWORD || crypto.randomBytes(16).toString("base64url");
+  check(
+    password.length >= 12 &&
+      password.length <= 128 &&
+      password === password.trim(),
+    "Set OWNER_PASSWORD to at least 12 characters",
+  );
+  if (!process.env.OWNER_PASSWORD)
+    console.log(
+      "SAVE THIS ONE-TIME DISPLAY • Owner ID: owner • Password: " + password,
+    );
+  const users = [
+    {
+      id: "host",
+      name: "ArenaPass",
+      code: "ARENAVIP",
+      email: "owner",
+      role: "owner",
+      key: hash(password),
+      pic: 11,
+    },
+  ];
+  for (const [i, name, pic] of [
+    ["sona", "Cutesy Sona", 47],
+    ["rex", "Rex Gaming", 11],
+    ["mira", "Mira Plays", 32],
+    ["neo", "Neo Live", 53],
+  ]) {
+    users.push({
+      id: i,
+      name,
+      pic,
+      email: i + "@example.test",
+      role: "creator",
+      sample: true,
+      subs: 12000,
+      code: i.toUpperCase() + "VIP",
+      key: i === "sona" ? hash("CreatorDemo24!") : "",
+    });
+  }
+  const rooms = [
+    ["Free Fire MAX", "Weekend Cup", "host", "1", 48, 2, 0],
+    ["BGMI", "Erangel Squad Cup", "rex", "bg", 100, 2, 68],
+    ["PUBG Mobile", "Squad Open", "mira", "bg", 100, 2, 64],
+    ["Free Fire", "Clash Squad Finals", "neo", "7", 8, 3, 4],
+  ].map(([game, title, host, art, cap, k, base], i) => ({
+    id: id(),
+    title,
+    game,
+    host,
+    art,
+    cap,
+    mode: games[game][k][0],
+    base,
+    date: now() + (i + 1) * day,
+    rules:
+      "Check in 15 minutes early. No teaming or cheats. Join with your registered game ID.",
+    status: "Open",
+    players: [],
+    fee: i === 0 ? 40 : 0,
+    secret: "DEMO-1234 / 6543",
+  }));
+  const streams = [
+    [
+      "sona",
+      "Free Fire MAX",
+      "Squad Rush • Road to Grandmaster",
+      "6",
+      "ycy2-K_M4gk",
+      1280,
+    ],
+    [
+      "rex",
+      "BGMI",
+      "Erangel with the squad | Classic",
+      "bg",
+      "u1oqfdh4xBY",
+      846,
+    ],
+    [
+      "mira",
+      "VALORANT",
+      "Ranked grind • Climbing to Radiant",
+      "v",
+      "e_E9W2vsRbQ",
+      612,
+    ],
+    ["neo", "Free Fire", "Bermuda Custom Rooms", "9", "OgZv5CiNae4", 312],
+  ].map(([host, game, title, art, video, base]) => ({
+    host,
+    game,
+    title,
+    art,
+    video,
+    base,
+    id: id(),
+    sample: true,
+  }));
+  const ledger = [180, 300, 210, 420, 325, 550, 440]
+    .map((amount, k) => ({
+      type: "Website ads",
+      sample: true,
+      user: "host",
+      creator: "sona",
+      amount,
+      share: amount / 2,
+      time: now() - k * day,
+    }))
+    .reverse();
+  return {
+    users: live ? users.slice(0, 1) : users,
+    rooms: live ? [] : rooms,
+    streams: live ? [] : streams,
+    config: { channel: "", group: "", whatsapp: "", videos: [] },
+    logs: [],
+    chat: [],
+    notices: [],
+    ledger: live ? [] : ledger,
+    tickets: [],
+    passes: [],
+  };
+}
+const write = db.prepare("INSERT OR REPLACE INTO arena VALUES(1,?)");
+const saved = db.prepare("SELECT data FROM arena WHERE id=1").get();
+let s = saved ? JSON.parse(saved.data) : seed();
+if (live && s.users.some((x) => x.sample))
+  throw Error("Use a fresh server database without demo accounts");
+Finance.init(s);
+for (const room of s.rooms)
+  room.size ??= room.players.length
+    ? 1
+    : games[room.game]?.find((m) => m[0] === room.mode)?.[2] || 1;
+Work.sync(s, id);
+function purge() {
+  if (Arena.prune(s)) write.run(JSON.stringify(s));
+}
+purge();
+setInterval(purge, 60000).unref();
+for (const u of s.users)
+  if (u.role === "creator" && u.sample && u.key) Finance.start(s, u, id);
+write.run(JSON.stringify(s));
+if (process.argv.includes("--reset-owner")) {
+  const newPass = crypto.randomBytes(16).toString("base64url");
+  s.users.find((u) => u.role === "owner").key = hash(newPass);
+  write.run(JSON.stringify(s));
+  console.log("Owner ID: owner • New password: " + newPass);
+  process.exit(0);
+}
+const sessions = new Map(),
+  attempts = new Map();
+const month = () => new Date(now() + 19800000).toISOString().slice(0, 7);
+const online = (u) =>
+  [...sessions.values()].some((t) => t.user === u.id && t.time > now() - 60000);
+const Streak = require("./lib/streak");
+function snapshot(u, scope) {
+  const worker = u?.role === "staff" && scope === "staff",
+    own = u?.role === "owner" && scope === "admin",
+    creator = u?.role === "creator" && scope === "creator";
+  function safe(v) {
+    const { key, mailChallenge, ...info } = v;
+    return { ...info, ...Arena.stats(s, v), online: online(v) };
+  }
+  const people = s.users
+    .filter((x) => own || worker || x.role !== "staff")
+    .map((v) => ({
+      id: v.id,
+      name: v.name,
+      pic: v.pic,
+      role: v.role,
+      loyal: Arena.stats(s, v).loyal,
+      sample: v.sample,
+      followers: s.users.filter((w) => w.follows?.includes(v.id)).length,
+    }));
+  const streams = s.streams.map(({ seen, ...v }) => ({
+    ...v,
+    video: v.video,
+    viewers:
+      (v.base || 0) +
+      [...sessions.values()].filter(
+        (x) => x.stream === v.id && x.time > now() - 35000,
+      ).length,
+  }));
+  const alerts = [],
+    streak = Streak.get(u);
+  if (streak?.risk)
+    alerts.push({
+      time: streak.start,
+      message: "Your streak is at risk",
+      streak: true,
+    });
+  const rooms = s.rooms.map((r) => {
+    const manager = own || (creator && r.host === u.id),
+      reg = r.players.find((x) => x.user === u?.id);
+    const { players, secret, report, ...info } = r;
+    const unlocked =
+      reg &&
+      !reg.dq &&
+      now() >= r.date - 300000 &&
+      ["Open", "Live"].includes(r.status);
+    if (unlocked && secret)
+      alerts.push({
+        message: r.title + " · Room access ready • Slot " + reg.slot,
+        time: r.date - 300000,
+        room: r.id,
+      });
+
+    return {
+      ...info,
+      joined: !!reg,
+      conversation:
+        (manager || worker) && require("./lib/review").canTalk(s, u, r)
+          ? (s.roomMessages || []).filter((m) => m.room === r.id)
+          : null,
+      report: manager || worker ? report : undefined,
+      slots: players.map((p) => p.slot),
+      secret: manager || unlocked ? secret : null,
+      count: r.base + players.length * r.size,
+      teams:
+        manager || worker || reg
+          ? players.map((p) => ({
+              slot: p.slot,
+              roster: p.roster || [{ gameId: p.gameId, uid: p.uid }],
+            }))
+          : [],
+      ranks: players
+        .filter((x) => x.place)
+        .map((x) => ({ user: x.user, rank: x.place })),
+      players: manager || worker ? players : [],
+      registration: reg
+        ? {
+            ...reg,
+            proof: reg.proof
+              ? { rank: reg.proof.rank, kills: reg.proof.kills }
+              : null,
+          }
+        : null,
+    };
+  });
+  return {
+    streak,
+    mailEnabled: Mail.ready(),
+    stage: Pay.enabled(),
+    orders: (s.orders || [])
+      .filter((x) => own || x.user === u?.id)
+      .map(({ request, ...x }) => ({ ...x, product: request.action })),
+    live,
+    staffPay: (s.staffPay || []).filter(
+      (x) => own || (worker && x.worker === u.id),
+    ),
+    tasks: own
+      ? s.tasks
+      : worker
+        ? s.tasks.filter((x) => x.worker === u.id)
+        : [],
+    ads: (s.ads || [])
+      .filter(
+        (x) =>
+          own ||
+          x.creator === u?.id ||
+          (x.until > now() && x.seen.length < 5000),
+      )
+      .map(({ seen, ...x }) => ({ ...x, count: seen.length })),
+    google: !!(
+      process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET
+    ),
+    finance: Finance.state(s, u, own),
+    native: fs
+      .readdirSync("public/media")
+      .filter((x) => /^([a-zA-Z0-9_-]+)\.mp4$/.test(x)),
+    youtubeConfigured: !!process.env.YOUTUBE_API_KEY,
+    referrals: u
+      ? s.users
+          .filter((x) => x.ref === u.id)
+          .map((x) => ({ name: x.name, days: x.days?.length || 0 }))
+      : [],
+    today: new Date(now() + 19800000).toISOString().slice(0, 10),
+    me: u ? safe(u) : null,
+    people,
+    games,
+    streams,
+    rooms,
+    config: s.config,
+    notices: alerts.concat(
+      s.notices.filter((n) => !n.to || n.to === u?.id || (own && !n.task)),
+    ),
+    memberships: (s.memberships || []).filter(
+      (m) => own || m.user === u?.id || m.creator === u?.id,
+    ),
+    month: month(),
+    users: own ? s.users.map(safe) : [],
+    logs: own ? s.logs : [],
+    tickets: s.tickets.filter(
+      (t) =>
+        own ||
+        (worker &&
+          s.tasks.some(
+            (x) => x.kind === "ticket" && x.link === t.id && x.worker === u.id,
+          )) ||
+        (!!u && t.user === u.id),
+    ),
+    ledger: s.ledger
+      .filter((t) => own || (u && (t.creator === u.id || t.user === u.id)))
+      .map((t) =>
+        !own && t.type === "Website ads" ? { ...t, amount: t.share } : t,
+      ),
+    passes: s.passes.filter(
+      (t) => own || (u && (t.creator === u.id || t.user === u.id)),
+    ),
+    chat: s.chat
+      .filter(
+        (c, j) =>
+          j >= s.chat.length - 250 || streams.some((v) => v.pin === c.id),
+      )
+      .map((c) => ({
+        ...c,
+        member: (s.memberships || []).some(
+          (m) =>
+            m.user === c.user &&
+            m.creator === streams.find((v) => v.id === c.stream)?.host &&
+            m.until > now(),
+        ),
+      })),
+  };
+}
+function vid(url) {
+  if (/^[\w-]{11}$/.test(url)) return url;
+  const x = new URL(url),
+    v =
+      x.hostname === "studio.youtube.com" && x.pathname.startsWith("/video/")
+        ? x.pathname.split("/")[2]
+        : x.hostname === "youtu.be"
+          ? x.pathname.slice(1)
+          : /^(www\.|m\.)?youtube\.com$/.test(x.hostname)
+            ? x.searchParams.get("v") || x.pathname.split("/")[2]
+            : "";
+  check(/^[\w-]{11}$/.test(v || ""), "Check the YouTube link");
+  return v;
+}
+const currentState = () => s;
+function act(b, u, session, res, state = currentState()) {
+  const s = state;
+  const a = b.action,
+    owner = u?.role === "owner",
+    creator = u?.role === "creator",
+    host = owner || creator;
+  const str = (k, n = 100, optional = false) => {
+    const x = String(b[k] ?? "").trim();
+    check((x || optional) && x.length <= n, "Please check " + k);
+    return x;
+  };
+  const num = (k, min, max) => {
+    let v = Number(str(k));
+    check(Number.isInteger(v) && v >= min && v <= max, "Invalid " + k);
+    return v;
+  };
+  const find = (list, key = "id") => {
+    const v = list.find((x) => x.id === b[key]);
+    check(v, "Record unavailable");
+    return v;
+  };
+  const log = (what, by = u) =>
+    s.logs.unshift({
+      name: by?.name || "Guest",
+      user: by?.id,
+      what,
+      time: now(),
+    });
+  const entry = (type, amount, recipient, rate, extra = {}) =>
+    s.ledger.unshift({
+      type,
+      amount,
+      user: u.id,
+      creator: recipient,
+      share: Math.round(amount * rate * 100) / 100,
+      time: now(),
+      ...extra,
+    });
+  if (a === "login" || a === "register") {
+    const email = str("email", 120).toLowerCase(),
+      pw = str("password", 128);
+    let account = s.users.find((x) => x.email === email);
+    if (a === "register") {
+      check(pw === b.confirm, "Passwords must match");
+      check(
+        /^[6-9]\d{9}$/.test(str("mobile", 10)),
+        "Enter a 10-digit Indian mobile number",
+      );
+      check(
+        !account && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && pw.length >= 8,
+        "Use an unused email and at least 8 password characters.",
+      );
+      const ref = str("ref", 50, true);
+      check(!ref || s.users.some((v) => v.id === ref), "Unknown referral code");
+      account = {
+        id: id(),
+        email,
+        key: hash(pw),
+        role: "member",
+        pic: 68,
+        name: str("name", 30),
+        ref,
+        googleVerified: b.googleEmail === email,
+        mobile: b.mobile,
+        since: now(),
+      };
+      s.users.push(account);
+    } else {
+      const t = attempts.get(email) || { count: 0, time: now() };
+      if (now() - t.time > 300000) {
+        t.count = 0;
+        t.time = now();
+      }
+      check(t.count < 10, "Wait five minutes before retrying");
+      t.count++;
+      attempts.set(email, t);
+      check(
+        !account?.disabled &&
+          account?.key &&
+          crypto.timingSafeEqual(
+            Buffer.from(account.key),
+            Buffer.from(hash(pw, account.key.split(":")[0])),
+          ),
+        "Incorrect ID or password",
+      );
+      attempts.delete(email);
+    }
+    sessions.delete(session);
+    const token = id();
+    sessions.set(token, { user: account.id, time: now() });
+    res.setHeader(
+      "Set-Cookie",
+      "ap=" +
+        token +
+        "; HttpOnly; SameSite=Strict; Path=/; Max-Age=28800" +
+        (live ? "; Secure" : ""),
+    );
+    log(a, account);
+    return account;
+  }
+  check(u, "Sign in first");
+  if (a === "verifyStreak" || a === "streakMail") {
+    check(Streak.get(u), "Only members and creators");
+    if (a === "verifyStreak") {
+      check(
+        b.googleEmail === u.email,
+        "Use the Google account matching your ArenaPass email.",
+      );
+      u.googleVerified = true;
+    } else {
+      check(
+        !b.enabled ||
+          ((u.googleVerified || u.emailVerified) && Streak.get(u).mailReady),
+        "Verify your email and configure delivery first",
+      );
+      u.streakMail = b.enabled === true;
+    }
+    log(a);
+    return u;
+  }
+  if (u.role === "staff")
+    check(
+      [
+        "disqualify",
+        "logout",
+        "support",
+        "resolve",
+        "reply",
+        "password",
+        "receipt",
+        "settle",
+        "winner",
+        "roomChat",
+        "requestInfo",
+        "work",
+      ].includes(a),
+      "Use staff desk",
+    );
+  if (a === "logout") {
+    sessions.delete(session);
+    res.setHeader(
+      "Set-Cookie",
+      "ap=; HttpOnly; Path=/; Max-Age=0; SameSite=Strict",
+    );
+    log(a);
+    return null;
+  }
+  Work.guard(s, u, b, check);
+  if (Work.act(s, u, b, { id, str, check, find })) {
+    log(a + " · " + (b.op || "assigned"));
+    return u;
+  }
+  if (
+    Arena.handle({
+      u,
+      s,
+      b,
+      num,
+      str,
+      id,
+      check,
+      find,
+      hash,
+      entry,
+      vid,
+      month,
+      games,
+    })
+  ) {
+    if (a !== "visit") log(a + " · " + (b.id || ""));
+    return u;
+  }
+  if (Finance.handle(b, s, u, { id, check })) {
+    if (a === "decision")
+      s.notices.unshift({
+        to: find(s.finance.requests).user,
+        message: "Withdrawal · " + b.status,
+        time: now(),
+      });
+    if (!["lessonTick", "mediaTick", "history"].includes(a))
+      log(a + (b.status ? " · " + b.status : "") + (b.id ? " · " + b.id : ""));
+    return u;
+  }
+  if (a === "checkin") {
+    const today = new Date(now() + 19800000).toISOString().slice(0, 10);
+    u.days ??= [];
+    check(!u.days.includes(today), "Already checked in today");
+    u.days.push(today);
+    const stats = Arena.stats(s, u);
+    if (creator)
+      for (const [days, reward] of [
+        [15, 10],
+        [30, 50],
+      ])
+        if (
+          stats.active >= days &&
+          !u["bonus" + days] &&
+          (days === 15 ||
+            s.users.filter((x) => x.follows?.includes(u.id)).length >= 2000)
+        ) {
+          u["bonus" + days] = true;
+          Finance.credit(s, u.id, reward * 100, "Creator milestone", id);
+          s.notices.unshift({
+            to: u.id,
+            time: now(),
+            message: "Milestone earned · ₹" + reward,
+          });
+        }
+  } else if (a === "profile") {
+    u.name = str("name", 30);
+    u.mobile = str("mobile", 18, true);
+  } else if (a === "password") {
+    const pass = str("password", 128);
+    check(
+      pass.length >= 12 &&
+        hash(str("current", 128), u.key.split(":")[0]) === u.key,
+      "Check your current password and use 12+ new characters.",
+    );
+    u.key = hash(pass);
+    for (const [k, v] of sessions)
+      if (v.user === u.id && k !== session) sessions.delete(k);
+  } else if (a === "apply") {
+    check(u.role === "member");
+    check(!host && u.status !== "Pending");
+    check(
+      /^https:\/\/(www\.)?youtube\.com\/(@|channel\/)/.test(str("channel")) &&
+        b.proof,
+      "Add your channel and confirm your link",
+    );
+    u.channel = str("channel");
+    u.subs = num("subs", 0, 1e9);
+    u.promo = vid(str("video", 1500));
+    check(
+      Arena.stats(s, u).eligible,
+      "Reach 500 new followers in 30 days and 100 views, or 5,000 YouTube subscribers.",
+    );
+    u.mobile = str("mobile", 18);
+    u.status = "Pending";
+    u.applied = now();
+    s.notices.unshift({
+      to: "host",
+      message: "Creator application · " + u.name,
+      time: now(),
+      verify: true,
+    });
+  } else if (a === "follow") {
+    const c = find(s.users);
+    check(c.role !== "staff" && c !== u);
+    const set = new Set(u.follows || []);
+    if (set.has(c.id)) set.delete(c.id);
+    else {
+      set.add(c.id);
+      (u.followAt ??= {})[c.id] ??= now();
+    }
+    u.follows = [...set];
+  } else if (a === "create") {
+    check(host);
+    check(
+      !creator ||
+        !s.rooms.some(
+          (r) => r.host === u.id && ["Open", "Live"].includes(r.status),
+        ),
+      "Close your active room in My rooms before starting another.",
+    );
+    const game = str("game"),
+      mode = str("mode"),
+      m = games[game]?.find((x) => x[0] === mode);
+    check(m, "Choose a format");
+    const cap = num("cap", 2, m[1]),
+      date = Date.parse(str("date"));
+    check(
+      cap % m[2] === 0 && cap >= m[2] * 2 && date > now() - 60000,
+      "Check team sizes and start time",
+    );
+    s.rooms.unshift({
+      id: id(),
+      title: str("title", 70),
+      host: u.id,
+      game,
+      mode,
+      size: m[2],
+      cap,
+      date,
+      fee: num("fee", 0, 10000),
+      rules: str("rules", 800),
+      secret: str("secret", 120, true),
+      base: 0,
+      players: [],
+      status: "Open",
+      art:
+        game === "VALORANT"
+          ? "v"
+          : /BGMI|PUBG/.test(game)
+            ? "bg"
+            : game.includes("Free Fire")
+              ? "1"
+              : "board",
+    });
+  } else if (a === "stream") {
+    check(u.role !== "staff");
+    const game = str("game"),
+      video = vid(str("url", 300)),
+      title = str("title");
+    check(Object.hasOwn(games, game));
+    s.streams = s.streams.filter((v) => v.host !== u.id);
+    const live = {
+      id: id(),
+      host: u.id,
+      title,
+      game,
+      video,
+      format: b.format === "Portrait" ? "Portrait" : "Landscape",
+      art: "6",
+    };
+    s.streams.unshift(live);
+    s.notices.unshift({
+      time: now(),
+      message: u.name + " is live! " + title,
+      stream: live.id,
+    });
+  } else if (a === "end") {
+    const v = find(s.streams);
+    check(owner || v.host === u.id);
+    s.streams = s.streams.filter((x) => x !== v);
+  } else if (a === "chat" || a === "tip") {
+    const v = find(s.streams);
+    check(
+      !v.limited || v.host === u.id || u.follows?.includes(v.host),
+      "Follow this channel to comment",
+    );
+    check(!(u.muted > now), "Chat temporarily suspended");
+    if (a === "tip") {
+      const amount = num("amount", 10, 1000);
+      check([10, 20, 50, 100, 200, 1000].includes(amount) && u.id !== v.host);
+      entry("Superchat", amount, v.host, 1);
+      Finance.credit(s, v.host, amount * 100, "Superchat", id);
+      s.notices.unshift({
+        time: now(),
+        to: v.host,
+        message: u.name + " sent a demo Superchat of ₹" + amount,
+      });
+      s.notices.unshift({
+        time: now(),
+        to: u.id,
+        message:
+          "Demo Superchat sent to " + s.users.find((x) => x.id === v.host).name,
+      });
+    }
+    s.chat.push({
+      id: id(),
+      stream: v.id,
+      user: u.id,
+      message: str("message", 240),
+      time: now(),
+      tip: a === "tip" ? Number(b.amount) : 0,
+    });
+  } else if (a === "membership") {
+    const c = find(s.users);
+    check(c.role !== "staff" && c.id !== u.id, "Choose a host");
+    s.memberships ??= [];
+    check(
+      !s.memberships.some(
+        (m) => m.user === u.id && m.creator === c.id && m.until > now(),
+      ),
+      "Membership already active",
+    );
+    s.memberships.unshift({
+      id: id(),
+      user: u.id,
+      creator: c.id,
+      amount: num("amount", 59, 5000),
+      until: now() + 30 * day,
+    });
+    check([59, 100, 500, 5000].includes(+b.amount));
+    entry("Membership", +b.amount, c.id, 1);
+    Finance.credit(s, c.id, +b.amount * 100, "Membership", id);
+    s.notices.unshift({
+      time: now(),
+      to: c.id,
+      message: u.name + " joined your demo membership",
+    });
+    s.notices.unshift({
+      time: now(),
+      to: u.id,
+      message: "Membership activated for " + c.name + " (30 days, demo)",
+    });
+  } else if (a === "payout") {
+    check(creator);
+    u.bank = str("bank", 45);
+    check(/^\d{4}$/.test(b.last), "Only enter four digits");
+    u.last = str("last", 4);
+  } else if (a === "claim") {
+    check(
+      !u.claimed &&
+        s.rooms.some((r) => !r.fee && r.players.some((p) => p.user === u.id)),
+      "Join a tournament first or check existing rewards",
+    );
+    u.claimed = true;
+    Finance.reward(
+      s,
+      u.id,
+      25,
+      "First free tournament registration",
+      "first-registration",
+      id,
+    );
+  } else {
+    check(owner);
+    if (a === "settings") {
+      let channel = str("channel", 120, true)
+        .replace(/^https:\/\/(www\.)?youtube.com\/channel\//, "")
+        .replace(/\/$/, "");
+      check(
+        !channel || /^UC[\w-]{22}$/.test(channel),
+        "Use a 24-character channel ID starting with UC",
+      );
+      const group = str("group", 250, true),
+        whatsapp = str("whatsapp", 250, true);
+      check(
+        !group ||
+          /^https:\/\/chat\.whatsapp\.com\/[\w-]+(\?[\w=&-]+)?$/.test(group),
+        "Check group link",
+      );
+      check(
+        !whatsapp ||
+          /^https:\/\/(www\.)?whatsapp\.com\/channel\/[\w-]+\/?$/.test(
+            whatsapp,
+          ),
+        "Check WhatsApp channel link",
+      );
+      if (channel !== s.config.channel) {
+        s.config.videos = [];
+        s.streams = s.streams.filter((v) => v.host !== "host");
+      }
+      Object.assign(s.config, { channel, group, whatsapp });
+    } else if (a === "publish") {
+      check(s.config.channel, "Save your channel first");
+      const video = vid(str("url", 300));
+      check(
+        !s.config.videos.some((v) => v.video === video),
+        "Already published",
+      );
+      s.config.videos.unshift({ id: id(), title: str("title"), video });
+    } else if (a === "unpublish")
+      s.config.videos = s.config.videos.filter((v) => v.id !== b.id);
+    else if (a === "review") {
+      const c = find(s.users);
+      check(
+        !["owner", "staff"].includes(c.role) &&
+          ["Approved", "Rejected", "Revoked"].includes(b.status),
+      );
+      if (b.status === "Approved") {
+        check(Arena.stats(s, c).eligible && c.status === "Pending");
+        c.role = "creator";
+        c.code = id().slice(0, 8).toUpperCase();
+      } else {
+        c.role = "member";
+        delete c.code;
+        s.streams = s.streams.filter((v) => v.host !== c.id);
+      }
+      c.status = b.status;
+      s.notices.unshift({
+        to: c.id,
+        message: "Creator verification · " + b.status,
+        time: now(),
+        approved: b.status === "Approved",
+      });
+    } else if (a === "remove") s.chat = s.chat.filter((x) => x.id !== b.id);
+    else if (a === "resolve") find(s.tickets).status = "Resolved";
+    else if (a === "notice")
+      s.notices.unshift({ time: now(), message: str("message", 300) });
+    else if (a === "revenue") {
+      const c = find(s.users);
+      check(c.role === "creator");
+      const gross = num("amount", 1, 1000000);
+      const rate = Arena.stats(s, c).rate;
+      entry("Website ads", gross, c.id, rate);
+      Finance.credit(
+        s,
+        c.id,
+        Math.round(gross * 100 * rate),
+        "Owner-recorded demo revenue share",
+        id,
+      );
+    } else check(false);
+  }
+  log(a + (b.id ? " · " + b.id : "") + (b.status ? " · " + b.status : ""));
+  return u;
+}
+const server = http.createServer(async (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  res.setHeader(
+    "Content-Security-Policy",
+    "font-src 'self' data:; default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https://i.ytimg.com data:; frame-src https://www.youtube.com https://www.youtube-nocookie.com; media-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self' https://securestage.paytmpayments.com",
+  );
+  try {
+    const path = req.url.split("?")[0];
+    if (path === "/healthz" && req.method === "GET") return res.end("ok");
+    if (
+      live &&
+      process.env.PILOT_PASSWORD &&
+      path === "/" &&
+      req.method === "GET"
+    )
+      return Ads.serve("/play-guide", res);
+    if (
+      live &&
+      process.env.PILOT_PASSWORD &&
+      !["/play-guide", "/style.css", "/ads.txt", "/paytm-return"].includes(path)
+    ) {
+      const expected = Buffer.from(
+        "Basic " +
+          Buffer.from("preview:" + process.env.PILOT_PASSWORD).toString(
+            "base64",
+          ),
+      );
+      const sent = Buffer.from(req.headers.authorization || "");
+      if (
+        sent.length !== expected.length ||
+        !crypto.timingSafeEqual(sent, expected)
+      ) {
+        res.writeHead(401, {
+          "WWW-Authenticate": 'Basic realm="ArenaPass pilot"',
+        });
+        return res.end("Private preview");
+      }
+    }
+    if (path === "/paytm-return" && Pay.enabled()) {
+      req.resume();
+      res.writeHead(303, { Location: "/app?orders=1" });
+      return res.end();
+    }
+    if (req.method === "GET") {
+      if (Ads.serve(path, res)) return;
+
+      if (["/google", "/google-email", "/google-callback"].includes(path))
+        return await Google.handle(req, res, root, id, check);
+      const file =
+        ["/", "/owner", "/admin", "/app", "/staff", "/creator"].includes(
+          path,
+        ) || /^\/channel\/[\w-]+$/.test(path)
+          ? "/index.html"
+          : path;
+      if (
+        !/^\/(media\/)?[\w-]+\.(js|css|html|webp|jpg|ttf|woff2|mp4)$/.test(
+          file,
+        ) ||
+        !fs.existsSync("public" + file)
+      ) {
+        res.writeHead(404);
+        return res.end();
+      }
+      res.setHeader(
+        "Content-Type",
+        {
+          mp4: "video/mp4",
+          js: "text/javascript",
+          css: "text/css",
+          html: "text/html",
+          ttf: "font/ttf",
+          woff2: "font/woff2",
+          jpg: "image/jpeg",
+          webp: "image/webp",
+        }[file.split(".").pop()],
+      );
+      if (file.endsWith(".mp4")) {
+        const fileName = "public" + file,
+          size = fs.statSync(fileName).size;
+        res.setHeader("Accept-Ranges", "bytes");
+        const reqRange = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range || "");
+        const start = reqRange ? +reqRange[1] : 0,
+          end = reqRange?.[2] ? Math.min(+reqRange[2], size - 1) : size - 1;
+        if (start > end || start >= size) {
+          res.writeHead(416, { "Content-Range": "bytes */" + size });
+          return res.end();
+        }
+        res.setHeader("Content-Length", end - start + 1);
+        if (reqRange) {
+          res.statusCode = 206;
+          res.setHeader(
+            "Content-Range",
+            "bytes " + start + "-" + end + "/" + size,
+          );
+        }
+        const input = fs.createReadStream(fileName, { start, end });
+        res.on("close", () => input.destroy());
+        input.on("error", () => res.destroy());
+        return input.pipe(res);
+      }
+      const bytes = fs.readFileSync("public" + file);
+      return res.end(
+        file === "/index.html"
+          ? bytes.toString().replace("</head>", Ads.meta() + "</head>")
+          : bytes,
+      );
+    }
+    check(
+      /^\/api\/(app|creator|admin|staff)$/.test(path) &&
+        req.method === "POST" &&
+        (live ? [origin] : [root, "http://localhost:" + port]).includes(
+          req.headers.origin,
+        ) &&
+        req.headers["content-type"] === "application/json",
+    );
+    let raw = "";
+    req.setEncoding("utf8");
+    for await (const chunk of req) {
+      raw += chunk;
+      check(raw.length < 2250000, "Attachment too large");
+    }
+    let b = JSON.parse(raw),
+      session = req.headers.cookie?.match(/(?:^|; )ap=([a-f0-9]+)/)?.[1],
+      t = sessions.get(session);
+    if (t && now() - t.time > 28800000) sessions.delete(session);
+    b.googleEmail = Google.record(req)?.email;
+    let u = s.users.find((v) => v.id === sessions.get(session)?.user);
+    if (u?.disabled) {
+      sessions.delete(session);
+      u = null;
+    }
+    if (t) {
+      t.time = now();
+      t.stream = b.view || null;
+    }
+    const scope = path.split("/").pop();
+    if (!allows(scope, b.action, u)) {
+      res.writeHead(403, { "Content-Type": "application/json" });
+      return res.end(
+        JSON.stringify({ error: "Access denied for this workspace" }),
+      );
+    }
+    const save = () => write.run(JSON.stringify(s));
+    const json = (x) => {
+      res.setHeader("Content-Type", "application/json");
+      res.end(JSON.stringify(x));
+    };
+    if (b.action === "sendCode" || b.action === "verifyCode") {
+      check(u && ["creator", "member"].includes(u.role));
+      if (b.action === "sendCode") {
+        const mail = Mail.prepare(u);
+        save();
+        await Mail.send(mail);
+      } else {
+        const valid = Mail.confirm(u, b.code);
+        save();
+        check(
+          valid,
+          "Invalid or expired code. Request another after one minute.",
+        );
+      }
+      return json(
+        snapshot(
+          s.users.find((x) => x.id === u.id),
+          scope,
+        ),
+      );
+    }
+    if (
+      live &&
+      Mail.ready() &&
+      u &&
+      ["member", "creator"].includes(u.role) &&
+      !u.emailVerified &&
+      !u.googleVerified &&
+      ![
+        "login",
+        "logout",
+        "state",
+        "register",
+        "discover",
+        "password",
+        "verifyStreak",
+      ].includes(b.action)
+    )
+      throw Error("Verify your email before continuing");
+    const checkUser = () => {
+      u = s.users.find((v) => v.id === sessions.get(session)?.user);
+      check(
+        u && !u.disabled && ["member", "creator"].includes(u.role),
+        "Sign in again",
+      );
+    };
+    let verified, tx;
+    if (b.action === "checkOrder") {
+      checkUser();
+      check(Pay.enabled());
+      const findOrder = () =>
+        s.orders?.find((x) => x.user === u.id && x.id === b.order);
+      const pending = findOrder();
+      check(
+        pending?.status === "Pending",
+        "Order already handled or not found",
+      );
+      tx = await Pay.verify(pending);
+      checkUser();
+      verified = findOrder();
+      check(
+        verified?.status === "Pending" && !s.orders.some((x) => x.tx === tx),
+        "Already processed",
+      );
+      b = verified.request;
+      check(
+        allows(verified.scope, b.action, u) &&
+          Pay.payable(s, b) === verified.amount,
+        "Order mismatch",
+      );
+    } else if (
+      Pay.enabled() &&
+      ["tip", "membership", "campaign", "join"].includes(b.action) &&
+      !(b.action === "join" && s.rooms.find((x) => x.id === b.id)?.fee === 0)
+    ) {
+      checkUser();
+      const o = Pay.order(s, u, b, scope, id);
+      // Validate the entire request on a discarded copy before opening checkout.
+      const scratch = structuredClone(s);
+      act(
+        o.request,
+        scratch.users.find((x) => x.id === u.id),
+        session,
+        res,
+        scratch,
+      );
+      const checkout = await Pay.start(o, root);
+      checkUser();
+      (s.orders ??= []).unshift(o);
+      save();
+      return json({ checkout });
+    }
+    if (b.action === "discover") {
+      const result = await YouTube.discover(b, s.config);
+      res.setHeader("Content-Type", "application/json");
+      return res.end(JSON.stringify(result));
+    }
+    if (b.action !== "state") {
+      const before = JSON.stringify(s);
+      try {
+        u = act(b, u, session, res);
+        Finance.after(b, s, u, id);
+        Work.sync(s, id, u, b);
+        if (verified) {
+          verified.status = "Verified";
+          verified.tx = tx;
+          verified.confirmed = now();
+        }
+        if (b.action === "register" && Mail.ready() && !u.googleVerified) {
+          const mail = Mail.prepare(u);
+          Mail.send(mail).catch(() =>
+            console.warn(
+              "Verification email could not be delivered. Check Resend domain and sender.",
+            ),
+          );
+        }
+        write.run(JSON.stringify(s));
+      } catch (e) {
+        s = JSON.parse(before);
+        if (verified) {
+          const failed = s.orders.find((x) => x.id === verified.id);
+          failed.status = "Needs review";
+          failed.tx = tx;
+          failed.reason = e.message;
+          s.notices.unshift({
+            to: "host",
+            time: now(),
+            message: "Paytm test payment needs review · " + failed.id,
+          });
+          save();
+        }
+        throw e;
+      }
+    }
+    res.setHeader("Content-Type", "application/json");
+    res.end(JSON.stringify(snapshot(u, scope)));
+  } catch (e) {
+    res.writeHead(400, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({ error: e.message }));
+  }
+});
+// Use the next free port automatically when running with the default settings.
+// Always keep the origin check and displayed links in sync with the actual port.
+server.on("error", (error) => {
+  if (error.code === "EADDRINUSE" && !explicitPort && port !== 0) {
+    const previousPort = port;
+    port = port < 3010 ? port + 1 : 0;
+    console.log(
+      "Port " +
+        previousPort +
+        " is in use. Trying " +
+        (port ? "port " + port : "an available port") +
+        "...",
+    );
+    setImmediate(() => server.listen(port, live ? "0.0.0.0" : "127.0.0.1"));
+    return;
+  }
+  if (error.code === "EADDRINUSE") {
+    console.error(
+      "Port " +
+        port +
+        " is already in use. Stop the older server with Ctrl+C, or remove PORT from .env / clear $env:PORT for automatic port selection.",
+    );
+  } else {
+    console.error("Could not start ArenaPass: " + error.message);
+  }
+  process.exit(1);
+});
+server.once("listening", () => {
+  port = server.address().port;
+  root = origin || "http://127.0.0.1:" + port;
+  const notifyStreaks = Streak.scheduler(
+    () => s,
+    () => write.run(JSON.stringify(s)),
+  );
+  const run = () =>
+    notifyStreaks().catch(() =>
+      console.warn("Unable to process streak reminders"),
+    );
+  run();
+  setInterval(run, 60000).unref();
+  console.log("\nArenaPass is running!");
+  console.log("User dashboard:    " + root + "/app");
+  console.log("Creator dashboard: " + root + "/creator");
+  console.log("Staff dashboard:   " + root + "/staff");
+  console.log("Owner dashboard:   " + root + "/admin");
+  console.log("Keep this terminal open. Press Ctrl+C to stop the server.\n");
+  if (process.argv.includes("--open") && process.platform === "win32") {
+    const { spawn } = require("node:child_process");
+    // URL consists only of localhost and the selected numeric port.
+    const browser = spawn("cmd.exe", ["/d", "/c", "start", "", root + "/app"], {
+      windowsHide: true,
+      stdio: "ignore",
+      detached: true,
+    });
+    browser.on("error", () =>
+      console.log("Open the user dashboard URL above in your browser."),
+    );
+    browser.unref();
+  }
+});
+server.listen(port, live ? "0.0.0.0" : "127.0.0.1");

@@ -1,0 +1,52 @@
+{
+  "Free Fire": [
+    ["Battle Royale · Solo", 48, 1, "Survive until the end"],
+    ["Battle Royale · Duo", 48, 2, "Two-player teams"],
+    [
+      "Battle Royale · Squad",
+      48,
+      4,
+      "Four-player teams; choose a multiple of four"
+    ],
+    ["Clash Squad · 4v4", 8, 4, "Win rounds as a team"],
+    ["Lone Wolf · 1v1", 2, 1, "Win the duel"],
+    ["Lone Wolf · 2v2", 4, 2, "Two teams of two"]
+  ],
+  "Free Fire MAX": [
+    ["Battle Royale · Solo", 48, 1, "Survive until the end"],
+    ["Battle Royale · Duo", 48, 2, "Two-player teams"],
+    [
+      "Battle Royale · Squad",
+      48,
+      4,
+      "Four-player teams; choose a multiple of four"
+    ],
+    ["Clash Squad · 4v4", 8, 4, "Win rounds"],
+    ["Lone Wolf · 1v1", 2, 1, "Win the duel"],
+    ["Lone Wolf · 2v2", 4, 2, "Two teams of two"]
+  ],
+  "BGMI": [
+    ["Classic · Solo", 100, 1, "Last player standing"],
+    ["Classic · Duo", 100, 2, "Two-player teams"],
+    ["Classic · Squad", 100, 4, "Four-player teams"],
+    ["Arena · TDM 4v4", 8, 4, "Team deathmatch"],
+    ["Arena · 1v1", 2, 1, "Head-to-head duel"]
+  ],
+  "PUBG Mobile": [
+    ["Classic · Solo", 100, 1, "Last player standing"],
+    ["Classic · Duo", 100, 2, "Two-player teams"],
+    ["Classic · Squad", 100, 4, "Four-player teams"],
+    ["Arena · TDM 4v4", 8, 4, "Team deathmatch"]
+  ],
+  "Call of Duty: Mobile": [
+    ["Multiplayer · TDM 5v5", 10, 5, "Team deathmatch"],
+    ["Multiplayer · Domination 5v5", 10, 5, "Control objectives"],
+    ["Multiplayer · Search & Destroy 5v5", 10, 5, "Win rounds"],
+    ["Battle Royale · Solo", 100, 1, "Last player standing"],
+    ["Battle Royale · Duo", 100, 2, "Two-player teams"],
+    ["Battle Royale · Squad", 100, 4, "Four-player teams"]
+  ],
+  "Chess": [["1 vs 1", 2, 1, "Win the match"]],
+  "Carrom": [["1 vs 1", 2, 1, "Win the match"]],
+  "Ludo": [["1 vs 1", 2, 1, "Win the match"]]
+}

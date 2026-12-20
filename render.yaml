@@ -1,0 +1,25 @@
+services:
+  - type: web
+    name: arenapass
+    runtime: node
+    plan: starter
+    buildCommand: npm ci --ignore-scripts
+    startCommand: npm start
+    healthCheckPath: /healthz
+    disk:
+      name: arena-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_VERSION
+        value: "24.x"
+      - key: ARENA_LIVE
+        value: "1"
+      - key: ARENA_DATA_DIR
+        value: /var/data
+      - key: ARENA_URL
+        value: https://arena.cutesysona.shop
+      - key: OWNER_PASSWORD
+        sync: false
+      - key: PILOT_PASSWORD
+        sync: false

@@ -1,0 +1,35 @@
+services:
+  arena:
+    build: .
+    restart: unless-stopped
+    environment:
+      ARENA_URL: https://${ARENA_HOST:?set the domain}
+      OWNER_PASSWORD: ${OWNER_PASSWORD:?set an initial owner password}
+      YOUTUBE_API_KEY: ${YOUTUBE_API_KEY:-}
+    volumes:
+      - database:/data
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/app').then(r=>process.exit(r.ok?0:1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+  gateway:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      arena:
+        condition: service_healthy
+    environment:
+      ARENA_HOST: ${ARENA_HOST:?set the domain}
+      PILOT_HASH: ${PILOT_HASH:?set a private preview password hash}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+      - gatewayconfig:/config
+volumes:
+  database:
+  certificates:
+  gatewayconfig:
