@@ -1,10 +1,10 @@
-# ArenaPass 4.8
+# ArenaPass 4.9
 
-A Node.js community server for testing without payments. This is an update of the 4.4 source. It does not connect to your existing server or automatically change its database.
+Read UPDATE.md before deploying. Paytm is optional and off by default.
 
 ## Run on Windows
 
-Extract the ZIP first. In VS Code choose File → Open Folder and select ArenaPass48. Open Terminal → New Terminal. Node.js 24 or later is required.
+Extract the ZIP first. In VS Code choose File → Open Folder and select ArenaPass49. Open Terminal → New Terminal. Node.js 24 or later is required.
 
 ```powershell
 node --version
@@ -41,7 +41,7 @@ Test separate roles in separate browser profiles so the sign-in cookie does not 
 
 4.4 issued 20,000 paise as a starting test credit when an eligible account had no cash entries. This could occur at registration or login. Version 4.5 excludes that specific legacy reason from available funds and credit totals. Old requests and their holds remain visible. A hold means review is pending. Only Paid entries contribute to paid net. Before considering any payment, review old ledger entries, including simulated tips, memberships and test credits. Historical records have not been repriced or cancelled.
 
-The support calculation for future memberships and Superchat is 70% to the host and 30% retained. Tournament and ad shares are separate. This version blocks paid entries, new paid rooms, support purchases, wallet top-ups, payout actions and coin conversion. No UPI or bank information is requested. Leave PAYTM_MODE off. Never set ARENA_TEST_FIXTURES on an application server. The automated tests use it in isolated processes only.
+The support calculation for future memberships and Superchat is 70% to the host and 30% retained. Tournament and ad shares are separate. See UPDATE.md for production support checkout, tournament restrictions and test isolation.
 
 ## Update your existing hosted service
 

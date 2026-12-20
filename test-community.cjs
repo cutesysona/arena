@@ -204,6 +204,28 @@ async function main() {
   );
   assert.equal((await call("m", "creator", "create", draft)).drafts.length, 1);
   assert.equal((await call("o", "admin", "state")).drafts.length, 2);
+  const toggle = { id: uid, paused: true };
+  await call(who, "staff", "monetization", toggle, 403);
+  await call("m", "creator", "monetization", toggle, 403);
+  const admin = await call("o", "admin", "monetization", toggle);
+  assert(admin.system.gateway.includes("off"));
+  assert(!(await app("m", "state")).system);
+  await call("m", "creator", "create", draft, 400);
+  await call("o", "admin", "monetization", { id: uid, paused: false });
+  const updated = await call("m", "creator", "create", draft);
+  assert.equal(updated.drafts.length, 2);
+  assert.equal(
+    (
+      await call("m", "creator", "create", {
+        ...draft,
+        draftId: updated.drafts[0].id,
+      })
+    ).drafts.length,
+    2,
+  );
+  await call("o", "admin", "review", { id: uid, status: "Revoked" });
+  await call("m", "creator", "create", draft, 403);
+  assert.equal((await app("m", "state")).me.id, uid);
   console.log(
     "PASS private drafts, manual funding disabled, staff review and isolation",
   );

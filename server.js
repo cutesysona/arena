@@ -45,7 +45,27 @@ if (!Number.isInteger(port) || port < 0 || port > 65535) {
 }
 // Keep one writer per project folder. SQLite releases this OS lock on exit,
 // even when the terminal is closed unexpectedly. This is separate from user data.
-const dataDir = process.env.ARENA_DATA_DIR || "/data";
+if (process.env.RENDER === "true" && !live)
+  throw Error(
+    "Render needs ARENA_LIVE=1 and persistent storage. Follow UPDATE.md",
+  );
+if (
+  Pay.hostedTest &&
+  (process.env.PAYTM_MODE !== "staging" ||
+    (process.env.PILOT_PASSWORD || "").length < 16)
+)
+  throw Error(
+    "Sandbox needs staging mode and a private PILOT_PASSWORD (16+ characters)",
+  );
+const baseDir = process.env.ARENA_DATA_DIR || "/data";
+const dataDir = baseDir + (Pay.hostedTest ? "/sandbox" : "");
+if (Pay.hostedTest) fs.mkdirSync(dataDir, { recursive: true, mode: 0o700 });
+const protectedDB = process.env.ARENA_REQUIRE_EXISTING_DB === "1";
+const dbPath = live ? dataDir + "/arena.sqlite" : "arena.sqlite";
+if (protectedDB && !fs.existsSync(dbPath))
+  throw Error(
+    "Existing database missing. Check disk or restore backup. No accounts initialized.",
+  );
 const instanceLock = new DatabaseSync(
   live ? dataDir + "/lock.sqlite" : ".arena-instance.sqlite",
 );
@@ -226,11 +246,19 @@ function backupDay() {
 }
 const write = db.prepare("INSERT OR REPLACE INTO arena VALUES(1,?)");
 const saved = db.prepare("SELECT data FROM arena WHERE id=1").get();
+if (protectedDB && !saved)
+  throw Error("No account record in database. Restore backup.");
 if (live && saved) backupDay();
 if (live) setInterval(backupDay, 3600000).unref();
 let s = saved ? JSON.parse(saved.data) : seed();
+if (protectedDB && !s.users?.some((x) => x.role === "owner"))
+  throw Error("Owner record missing. Check database.");
+if (live && saved && !!s.sandbox !== Pay.hostedTest)
+  throw Error("Incorrect sandbox / production database.");
+if (live) s.sandbox = Pay.hostedTest;
 if (live && s.users.some((x) => x.sample))
   throw Error("Use a fresh server database without demo accounts");
+for (const d of s.drafts || []) d.id ??= id();
 Finance.init(s);
 for (const room of s.rooms)
   room.size ??= room.players.length
@@ -259,7 +287,8 @@ const month = () => new Date(now() + 19800000).toISOString().slice(0, 7);
 const online = (u) =>
   [...sessions.values()].some((t) => t.user === u.id && t.time > now() - 60000);
 const Streak = require("./lib/streak");
-const stagingRooms = !live && !Pay.production && Pay.enabled();
+const stagingRooms =
+  (!live || Pay.hostedTest) && !Pay.production && Pay.enabled();
 function snapshot(u, scope) {
   const worker = u?.role === "staff" && scope === "staff",
     own = u?.role === "owner" && scope === "admin",
@@ -283,6 +312,7 @@ function snapshot(u, scope) {
       photo: v.photo,
       bio: v.bio,
       role: v.role,
+      demonetized: !!v.demonetized,
       loyal: Arena.stats(s, v).loyal,
       sample: v.sample,
       followers: s.users.filter((w) => w.follows?.includes(v.id)).length,
@@ -469,6 +499,18 @@ function snapshot(u, scope) {
             )
         : [],
     supportFunds: u?.funds || 0,
+    system: own
+      ? {
+          path: dbPath,
+          protectedDB,
+          gateway:
+            Pay.issue() ||
+            (Pay.production
+              ? "Production · credentials configured, payment unverified"
+              : "Staging · test money only"),
+          live,
+        }
+      : undefined,
     tournamentTest: stagingRooms,
     drafts:
       own || creator
@@ -690,6 +732,37 @@ function act(b, u, session, res, state = currentState(), checkedJoin = false) {
     log(a);
     return null;
   }
+  if (a === "monetization") {
+    check(owner);
+    const c = find(s.users);
+    check(
+      ["member", "creator"].includes(c.role) && typeof b.paused === "boolean",
+    );
+    c.demonetized = b.paused;
+    const message = b.paused
+      ? "Channel monetization paused"
+      : "Channel monetization restored for verified channels";
+    s.notices.unshift({ to: c.id, time: now(), message });
+    log(message + " · " + c.id);
+    return u;
+  }
+  if (["tip", "membership"].includes(a)) {
+    const target = a === "tip" ? find(s.streams).host : b.id;
+    check(
+      !s.users.find((x) => x.id === target)?.demonetized,
+      "Channel monetization paused",
+    );
+  }
+  if (a === "join" && find(s.rooms).fee)
+    check(
+      s.users.some(
+        (x) =>
+          x.id === find(s.rooms).host &&
+          !x.demonetized &&
+          ["creator", "owner"].includes(x.role),
+      ),
+      "Host monetization paused",
+    );
   if (a === "depositReview") {
     check(owner);
     const d = find(s.deposits || []);
@@ -881,6 +954,7 @@ function act(b, u, session, res, state = currentState(), checkedJoin = false) {
       "Check team sizes and start time",
     );
     const fee = num("fee", 0, 10000);
+    if (fee) check(!u.demonetized, "Channel monetization paused");
     if (b.entry === "Paid") check(fee > 0, "Set an entry fee");
     if (
       fee &&
@@ -889,8 +963,17 @@ function act(b, u, session, res, state = currentState(), checkedJoin = false) {
     ) {
       check(b.entry === "Paid", "Paid publishing unavailable");
       s.drafts ??= [];
-      s.drafts = s.drafts.filter((d) => d.host !== u.id);
+      const previous = b.draftId
+        ? s.drafts.find((d) => d.id === b.draftId && d.host === u.id)
+        : null;
+      check(!b.draftId || previous, "Draft unavailable");
+      check(
+        previous || s.drafts.filter((d) => d.host === u.id).length < 30,
+        "Edit an existing draft first",
+      );
+      if (previous) s.drafts.splice(s.drafts.indexOf(previous), 1);
       s.drafts.unshift({
+        id: previous?.id || id(),
         host: u.id,
         title: str("title", 70),
         game,
@@ -1125,7 +1208,7 @@ function act(b, u, session, res, state = currentState(), checkedJoin = false) {
       s.notices.unshift({ time: now(), message: str("message", 300) });
     else if (a === "revenue") {
       const c = find(s.users);
-      check(c.role === "creator");
+      check(c.role === "creator" && !c.demonetized);
       const gross = num("amount", 1, 1000000);
       const rate = Arena.stats(s, c).rate;
       entry("Website ads", gross, c.id, rate);
@@ -1291,6 +1374,29 @@ const server = http.createServer(async (req, res) => {
       res.setHeader("Content-Type", "application/json");
       res.end(JSON.stringify(x));
     };
+    if (b.action === "backup") {
+      check(
+        scope === "admin" &&
+          u?.role === "owner" &&
+          hash(String(b.password || ""), u.key.split(":")[0]) === u.key,
+        "Check owner password",
+      );
+      const dir = fs.mkdtempSync(
+        require("node:path").join(require("node:os").tmpdir(), "ap-copy-"),
+      );
+      const file = dir + "/backup.sqlite";
+      try {
+        db.exec("VACUUM INTO '" + file.replaceAll("'", "''") + "'");
+        res.writeHead(200, {
+          "Cache-Control": "no-store",
+          "Content-Type": "application/octet-stream",
+          "Content-Disposition": "attachment; filename=arena-backup.sqlite",
+        });
+        return res.end(fs.readFileSync(file));
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    }
     if (b.action === "sendCode" || b.action === "verifyCode") {
       check(u && ["creator", "member"].includes(u.role));
       if (b.action === "sendCode") {

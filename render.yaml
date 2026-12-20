@@ -11,6 +11,10 @@ services:
       mountPath: /var/data
       sizeGB: 1
     envVars:
+      - key: PAYTM_MODE
+        value: "off"
+      - key: ARENA_REQUIRE_EXISTING_DB
+        sync: false
       - key: NODE_VERSION
         value: "24.x"
       - key: ARENA_LIVE

@@ -1,11 +1,11 @@
 {
   "name": "arenapass",
   "private": true,
-  "version": "4.8.0",
+  "version": "4.9.0",
   "scripts": {
     "start": "node server.js",
     "dev": "node server.js",
-    "test": "node test-community.cjs && node test.cjs && node test-modules.cjs && node test-startup.cjs && node test-streak.cjs && node test-hosted.cjs && node test-services.cjs && node test-checkout.cjs"
+    "test": "node test-community.cjs && node test.cjs && node test-modules.cjs && node test-startup.cjs && node test-streak.cjs && node test-hosted.cjs && node test-services.cjs && node test-checkout.cjs && node test-guard.cjs"
   },
   "engines": {
     "node": ">=24"

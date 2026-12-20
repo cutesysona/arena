@@ -1,0 +1,10 @@
+*
+!lib/
+!public/
+!games.json
+!server.js
+!Dockerfile
+
+!package.json
+!package-lock.json
+!restore.cjs
