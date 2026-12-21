@@ -298,7 +298,7 @@ function auth(register = false, owner = false) {
       ? ""
       : `<br>${btn(register ? "Already registered? Sign in" : "Don’t have an account? Create account", register ? "login" : "register", "", "plain")}`);
   if (owner)
-    app.innerHTML = `<div class="login">${logo}${panel("Owner sign in", "<p>Private access for ArenaPass administrators.</p>" + html)}<p class="release-note">ArenaPass · v5.3.0</p></div>`;
+    app.innerHTML = `<div class="login">${logo}${panel("Owner sign in", "<p>Private access for ArenaPass administrators.</p>" + html)}<p class="release-note">ArenaPass · v5.4.0</p></div>`;
   else pop(register ? "Join ArenaPass" : "Welcome back", html);
 }
 async function workspace(v) {
@@ -436,7 +436,7 @@ function render() {
  ${data.streak ? go(rupees(data.finance.wallet.available), "Withdrawals", "creditChip") + btn("🔥 " + data.streak.count, "streakInfo", "", "dailyChip") : ""}
  ${btn("", "bell", "", "circle " + (unread() ? "unread" : ""), "bell")}
  ${me ? btn(avatar(me) + "<span>" + E(me.name) + "</span>" + i("chevron-down"), "account", "", "profile row") : btn("Sign in", "login", "", "btn primary", "user")}</header>
- <main><div class="content">${data.publicTest ? hint("Public beta · Test accounts and balances only. Payments and withdrawals disabled. Do not use real payment details.") : data.tournamentTest ? hint("Paytm sandbox · Test payments only. No real money.") : ""}<div id="streakSlot" aria-live="polite"></div><div id="body"></div><footer class="between wrap">ArenaPass · v5.3.0 ${view === "public" ? go("Contact support", "Contact", "plain") : btn("Back to website", "public", "", "plain")}</footer></div></main>`;
+ <main><div class="content">${data.publicTest ? hint("Public beta · Test accounts and balances only. Payments and withdrawals disabled. Do not use real payment details.") : data.tournamentTest ? hint("Paytm sandbox · Test payments only. No real money.") : ""}<div id="streakSlot" aria-live="polite"></div><div id="body"></div><footer class="between wrap">ArenaPass · v5.4.0 ${view === "public" ? go("Contact support", "Contact", "plain") : btn("Back to website", "public", "", "plain")}</footer></div></main>`;
   body();
   if (tab === "Home" && view === "public") setTimeout(homeCampaign, 250);
   if (tab === "YouTube" && !ytLoaded && !ytBusy) loadYT();
@@ -997,7 +997,7 @@ function management() {
           create(),
         ) +
         (owner && data.system
-          ? `<section class="server49"><div><b>Paytm</b><small>${E(data.system.gateway)}</small></div><div><b>Account storage</b><small>${E(data.system.path)} · ${data.system.protectedDB ? "Startup guard on" : "Startup guard off"}</small><small>Check the persistent disk mount in Render.</small></div>${btn("Back up accounts", "backupDB")}</section>`
+          ? `<section class="server49"><div><b>Paytm</b><small>${E(data.system.gateway)}</small></div><div><b>Account storage</b><small>${E(data.system.path)} · ${data.system.protectedDB ? "Startup guard on" : "Startup guard off"}</small><small>${data.system.storage === "postgres" ? "Saved to PostgreSQL. Download backups regularly." : "Check the persistent disk mount in Render."}</small></div>${btn("Back up accounts", "backupDB")}</section>`
           : "") +
         (owner && !channel
           ? `<div class="hint between wrap">Connect your YouTube channel to make public uploads available.${go("Link channel", "Channel & links", "btn primary", "youtube")}</div><br>`
