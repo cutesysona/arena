@@ -2302,3 +2302,133 @@ main:before {
     transform: scale(1.035);
   }
 }
+
+/* ArenaPass 5 / Nightfall. The default is a full dark gaming environment. */
+html[data-mode="dark"] {
+  --ink: #f6f7ff;
+  --gray: #a8b3cc;
+  --light: #080b14;
+  --surface: #111827;
+  --line: #28374c;
+  --lav: #1c2943;
+  --purple: #ae97ff;
+}
+html[data-mode="dark"] body {
+  --purple: #b6a1ff;
+  --gray: #aebad4;
+  --beam: #6841e53c;
+  --rim: #11e9df21;
+  background:
+    radial-gradient(ellipse 50% 35% at 83% 0%, #5220a45c, transparent 85%),
+    radial-gradient(ellipse 45% 55% at 40% 85%, #005e7660, transparent 85%),
+    #080b14;
+  background-attachment: fixed;
+}
+[data-mode="dark"] aside {
+  background: linear-gradient(177deg, #131a2d 0%, #0a0f1a 67%, #12223a 100%);
+  border-right: 1px solid #394062;
+  box-shadow: 7px 0 32px #0004;
+}
+[data-mode="dark"] header {
+  background: #0c1220ec;
+  backdrop-filter: blur(24px);
+  border-bottom: 1px solid #443b70;
+  box-shadow: 0 6px 24px #0004;
+}
+[data-mode="dark"] .brand { color: #fff; }
+[data-mode="dark"] .brand svg, [data-mode="dark"] .apmark {
+  filter: drop-shadow(0 0 10px #8f6bff85);
+}
+[data-mode="dark"] .category { color: #8595b8; }
+[data-mode="dark"] .nav.on {
+  border-left: 2px solid #69e9ed;
+  background: linear-gradient(105deg,#492a8766,#172b40);
+  color: #f3ebff;
+  box-shadow: inset 0 0 0 1px #8474ed52, 0 5px 15px #0004;
+}
+[data-mode="dark"] .nav.on svg { color: #79e9f1; }
+[data-mode="dark"] .search {
+  border: 1px solid #293b50; background: #080f1e;
+}
+[data-mode="dark"] .search kbd { border-color: #34435d; }
+[data-mode="dark"] :is(.panel,.stat,.card) {
+  background: linear-gradient(140deg,#1e2440f5,#101928f8 55%,#0d2029);
+  border: 1px solid #34445e;
+  box-shadow: inset 0 1px #8e97e22b, 0 14px 33px #0006;
+}
+[data-mode="dark"] .stat {
+  border-top-color: #6b68ad;
+}
+[data-mode="dark"] .stat b {
+  color: #f7fbff; text-shadow: 0 0 20px #718ffa5c;
+}
+[data-mode="dark"] .stat svg { color: #67dee7; }
+[data-mode="dark"] .card:hover {
+  border-color: #a48bff;
+  box-shadow: 0 0 25px #7b4bfb38, 0 22px 38px #0008;
+}
+[data-mode="dark"] .btn:not(.primary):hover,
+[data-mode="dark"] .circle:hover { background: #253b50; }
+[data-mode="dark"] .btn.primary {
+  background: linear-gradient(112deg,#4930cf,#8050ec);
+  border: 1px solid #ab87ff;
+  box-shadow: inset 0 1px 0 #dccbff77, 0 6px 20px #6839e653;
+}
+[data-mode="dark"] .btn.primary:hover {
+  background: linear-gradient(112deg,#5640e4,#a170ff);
+  box-shadow: 0 0 20px #8c62ff7a;
+}
+[data-mode="dark"] .hint { background: #211d3c; border: 1px solid #564982; }
+[data-mode="dark"] .tag { background: #233448; color: #a4e8ee; }
+[data-mode="dark"] :is(input,textarea,select) {
+  background: #0c1524;
+  border-color: #42516b;
+  color: #f4f7ff;
+}
+[data-mode="dark"] :is(input,textarea,select):focus {
+  outline: 1px solid #a98bff;
+  box-shadow: 0 0 0 3px #8c60ff35;
+}
+[data-mode="dark"] .search input { background: transparent; box-shadow: none; outline: none; }
+[data-mode="dark"] dialog { border: 1px solid #6553a3; box-shadow: 0 0 75px #39179560, 0 32px 100px #000b; }
+[data-mode="dark"] .dialogHead { background: #151e32; }
+[data-mode="dark"] .hero { border: 1px solid #8566dd94; box-shadow: 0 18px 50px #0008, 0 0 38px #794ae029; }
+[data-mode="dark"] .walletHero { background: radial-gradient(ellipse at 96% 0%,#10b4ce60,transparent 60%),linear-gradient(135deg,#2b1e59,#4b2bb9 70%,#202a6a); border: 1px solid #a38cff90; box-shadow: 0 12px 40px #0008; }
+[data-mode="dark"] .progress { background: #26364a; }
+[data-mode="dark"] .progress > div { background: linear-gradient(90deg,#8a57f8,#39dbe2); box-shadow: 0 0 7px #44dfe2; }
+[data-mode="dark"] .error { color: #ff9aab; }
+[data-mode="dark"] .server49 { border: 1px solid #8d7eea; background: radial-gradient(ellipse at 100% 0%,#26b1c044,transparent 60%),linear-gradient(115deg,#1b2449,#412587); }
+[data-mode="dark"] .login {
+  max-width: 485px; margin: 8vh auto; position: relative;
+}
+[data-mode="dark"] .login .panel {
+  background: linear-gradient(145deg,#202342,#0d1726 80%); border: 1px solid #7663c1;
+  box-shadow: 0 0 90px #5438dc32,0 30px 90px #0009;
+  padding: clamp(22px,5vw,34px);
+}
+.release-note { font-size: 12px; color: var(--gray); margin: 14px 0 0; text-align: center; }
+@media (prefers-reduced-motion: reduce) {
+  .card,.stat,.btn,.hero:before { transition: none !important; }
+  .card:hover,.stat:hover { transform: none !important; }
+}
+@media (max-width:700px) {
+  [data-mode="dark"] .login { margin-top: 5vh; }
+  [data-mode="dark"] main:before { opacity: .45; }
+}
+
+/* Booking action — kept immediately below the entry price. */
+.apBooking {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  margin: 10px 0 15px;
+  background: var(--surface);
+}
+.apBooking strong { display:block;font-size:16px; }
+.apBooking small { display:block; color:var(--gray);margin-top:4px;line-height:1.45; }
+.apBooking .btn { min-height:46px;width:100%; }
+.apBooking .btn:disabled { cursor:not-allowed; opacity:.52; box-shadow:none; }
+.cost > div { min-width:0; overflow-wrap:anywhere; }
+.cost > div:last-child strong { font-size:clamp(15px,2.8vw,21px); }

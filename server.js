@@ -518,7 +518,7 @@ function snapshot(u, scope) {
             )
         : [],
     supportFunds: u?.funds || 0,
-    release: "5.0.0",
+    release: "5.1.0",
     paymentDiagnostic: u?.role === "owner" ? (Pay.issue() || (Pay.production ? "Production credentials configured. Verify with a real approved transaction." : "Staging · test only")) : undefined,
     system: own
       ? {

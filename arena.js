@@ -209,10 +209,9 @@ function handle(ctx) {
       slot = num("slot", 1, r.cap / size),
       code = str("code", 24, true).toUpperCase(),
       uid = str("uid", 45);
-    check(
-      !staff && r.host !== u.id && r.status === "Open" && r.date > now,
-      "Registration closed or host account",
-    );
+    check(!r.announcementOnly, "Paid bookings are not enabled for this event");
+    check(!staff && r.host !== u.id, "Use a separate player account to book this slot");
+    check(r.status === "Open" && r.date > now, "Registration has ended");
     check(b.mobile === "on", "Confirm mobile play only");
     const roster = Array.from({ length: size }, (_, i) => ({
       gameId: str("gameId" + (i || ""), 45),
@@ -295,6 +294,7 @@ function handle(ctx) {
       manager = owner || (creator && r.host === u.id),
       p = r.players.find((x) => x.user === (a === "proof" ? u.id : b.user));
     check(!r.verified && r.status !== "Cancelled", "This event is closed");
+    check(!r.announcementOnly || a === "manage", "No paid entry or prize settlement for announced events");
     if (a === "manage") {
       check(
         manager &&
@@ -306,6 +306,7 @@ function handle(ctx) {
       if (r.status !== b.status) {
         if (b.status === "Completed") {
           r.finished = now;
+          if (r.announcementOnly) { r.verified = true; r.review = "Announcement closed · No payments"; }
           if (!r.fee && !full(r)) {
             r.verified = true;
             r.review = "Closed · Not full · No prize";

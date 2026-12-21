@@ -1,4 +1,4 @@
-document.documentElement.dataset.mode = localStorage.apMode || "light";
+document.documentElement.dataset.mode = localStorage.apMode50 || "dark";
 async function squarePhoto(file) {
   if (!/image\/(png|jpeg|webp)$/.test(file.type) || file.size > 6000000)
     throw Error("Choose a JPG, PNG or WebP under 6 MB");
@@ -41,6 +41,9 @@ document.addEventListener("change", async (e) => {
 function supportForms(c) {
   if (c.demonetized) return tag("Support paused");
   const v = data.streams.find((x) => x.host === c.id);
+  const method = data.paytm && ["member", "creator"].includes(me.role)
+    ? sel("Pay with", "payWith", ["Paytm", "Support balance"])
+    : hint("Checkout unavailable. You can use existing support funds.");
   return (
     '<div class="support46"><small>ArenaPass support · ' +
     money(data.supportFunds) +
@@ -52,7 +55,7 @@ function supportForms(c) {
       ? tag("Member")
       : form(
           "membership",
-          sel("30 days · ₹", "amount", [59, 100, 500, 5000]),
+          sel("30 days · ₹", "amount", [59, 100, 500, 5000]) + method,
           "Join channel",
           c.id,
         )) +
@@ -62,7 +65,7 @@ function supportForms(c) {
       ? form(
           "tip",
           sel("Amount · ₹", "amount", [10, 20, 50, 100, 200, 1000]) +
-            field("Message", "message", "", "text", 'required maxlength="240"'),
+            field("Message", "message", "", "text", 'required maxlength="240"') + method,
           "Send Superchat",
           v.id,
         )
@@ -118,7 +121,7 @@ function supportUI() {
             : hint(
                 data.paytm
                   ? "Use a player or creator account to add funds."
-                  : "Paytm checkout is unavailable. Please try again later. No payment was taken.",
+                  : (me.role === "owner" && data.paymentDiagnostic ? E(data.paymentDiagnostic) : "Checkout is currently unavailable. No payment was taken."),
               )) +
           "</details>",
       ) +
@@ -140,13 +143,13 @@ function supportUI() {
       "two",
     ) +
     panel(
-      "Paytm funding history",
+      "Paytm payment history",
       data.orders
-        .filter((x) => x.product === "topup" && x.user === me.id)
+        .filter((x) => x.user === me.id)
         .map((x) =>
           line(
             money(x.amount),
-            E(x.id) + " · " + date(x.time),
+            E(x.product) + " · " + E(x.id) + " · " + date(x.time),
             x.status === "Pending"
               ? btn("Verify payment", "checkOrder", x.id)
               : tag(x.status),

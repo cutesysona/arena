@@ -1,4 +1,4 @@
-# ArenaPass 5.0.0 — Nightfall update
+# ArenaPass 5.1.0 — Nightfall update
 
 ## 1. Backup BEFORE you update or change environment variables
 
@@ -35,8 +35,8 @@ Enter the full path of the cloned arena folder when asked. The script copies com
 In the cloned repo, run:
 
     git status
-    git commit -m "ArenaPass 5.0 Nightfall"
-    git push -u origin arenapass-v5
+    git commit -m "ArenaPass 5.1 Booking"
+    git push -u origin arenapass-v5-1
 
 On GitHub, review the pull request into your attached deployment branch and merge when your data is backed up. Confirm hosting's selected branch and Root Directory. For an in-use repo, leave these settings consistent with the actual layout. If the Dockerfile is at the repository root, build context must include that root.
 
@@ -69,7 +69,7 @@ Start Command: npm start. Health check path: /healthz.
 
 Keep the existing Google, YouTube and Resend settings. A fresh empty site requires the existing-DB guard to be off only for first intentional initialization. The public website must not have a staging access password; remove PILOT_PASSWORD only if you are intentionally opening the production site after testing. Use one running instance. Never switch a sandbox DB into production.
 
-After data and settings are safe, deploy the reviewed commit. Check logs for "ArenaPass 5.0.0 • complete release verified." Open /healthz and /admin. The new default theme resets the previous light preference once. Check v5.0.0 in footer/sign-in screen. Compare member and creator counts and orders with your backup.
+After data and settings are safe, deploy the reviewed commit. Check logs for "ArenaPass 5.1.0 • complete release verified." Open /healthz and /admin. The new default theme resets the previous light preference once. Check v5.1.0 in footer/sign-in screen. Compare member and creator counts and orders with your backup.
 
 ## 4. Owner login recovery (no user deletion)
 
@@ -111,6 +111,10 @@ Paytm docs: https://www.paytmpayments.com/docs/show-payment-page/
 Paytm status: https://www.paytmpayments.com/docs/transaction-status-api/
 
 ## 6. Tournament publication and permission
+
+The new booking card is directly beneath the entry price. A player sees Book free slot or Book slot with the total team fee (test), then selects a slot, enters game ID/UID, reviews the order and continues to checkout. Hosts must test using a different player account. Closed or announcement-only events show the reason, a disabled booking button and a read-only slot availability preview. Preview does not reserve, collect any money or grant room access. An announcement does not become a paid event by changing a theme or Paytm key.
+
+To exercise paid bookings, create a NEW future-dated paid event on a separate private sandbox service with staging keys and a distinct database, then sign in as a different player. The full test slot flow is available on that test service. Real-money booking remains disabled for the existing pooled prize model. The booking controls and test checkout do not indicate approval of real-money tournaments.
 
 - Owner: create and publish free or proposed paid event listings immediately.
 - Verified creator: create and publish their own rooms, subject to monetization status.

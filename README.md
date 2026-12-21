@@ -1,6 +1,6 @@
 > **Current deployment and recovery instructions: [UPDATE.md](UPDATE.md).** Use the 5.0 release manifest, the review-branch script, and existing persistent storage. New paid event listings are public; production tournament-entry fee collection is not enabled.
 
-# ArenaPass 5.0.0 · Nightfall
+# ArenaPass 5.1.0 · Nightfall
 
 Read UPDATE.md before deploying. Paytm is optional and off by default.
 
