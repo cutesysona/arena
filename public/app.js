@@ -297,7 +297,7 @@ function auth(register = false, owner = false) {
       ? ""
       : `<br>${btn(register ? "Already registered? Sign in" : "Don’t have an account? Create account", register ? "login" : "register", "", "plain")}`);
   if (owner)
-    app.innerHTML = `<div class="login">${logo}${panel("Owner sign in", "<p>Private access for ArenaPass administrators.</p>" + html)}<p class="release-note">ArenaPass · v5.0.0</p></div>`;
+    app.innerHTML = `<div class="login">${logo}${panel("Owner sign in", "<p>Private access for ArenaPass administrators.</p>" + html)}<p class="release-note">ArenaPass · v5.1.0</p></div>`;
   else pop(register ? "Join ArenaPass" : "Welcome back", html);
 }
 async function workspace(v) {
@@ -429,7 +429,7 @@ function render() {
  ${data.streak ? go(rupees(data.finance.wallet.available), "Withdrawals", "creditChip") + btn("🔥 " + data.streak.count, "streakInfo", "", "dailyChip") : ""}
  ${btn("", "bell", "", "circle " + (unread() ? "unread" : ""), "bell")}
  ${me ? btn(avatar(me) + "<span>" + E(me.name) + "</span>" + i("chevron-down"), "account", "", "profile row") : btn("Sign in", "login", "", "btn primary", "user")}</header>
- <main><div class="content">${data.tournamentTest ? hint("Paytm sandbox · Test payments only. No real money.") : ""}<div id="streakSlot" aria-live="polite"></div><div id="body"></div><footer class="between wrap">ArenaPass · v5.0.0 ${view === "public" ? go("Contact support", "Contact", "plain") : btn("Back to website", "public", "", "plain")}</footer></div></main>`;
+ <main><div class="content">${data.tournamentTest ? hint("Paytm sandbox · Test payments only. No real money.") : ""}<div id="streakSlot" aria-live="polite"></div><div id="body"></div><footer class="between wrap">ArenaPass · v5.1.0 ${view === "public" ? go("Contact support", "Contact", "plain") : btn("Back to website", "public", "", "plain")}</footer></div></main>`;
   body();
   if (tab === "Home" && view === "public") setTimeout(homeCampaign, 250);
   if (tab === "YouTube" && !ytLoaded && !ytBusy) loadYT();
@@ -513,7 +513,7 @@ function hero() {
  <div class="eyebrow">${i("trophy")} Featured tournament</div>
  <h1>${E(r.game)}<br><span>${E(r.title)}</span></h1>
  <div class="meta wrap"><span>${i("calendar-days")}${date(r.date)}</span><span>${i("users")}${r.cap} players</span><span>${i("ticket")}${r.fee ? "Paid · " + money(r.fee) + (r.announcementOnly ? " · Booking not open" : "") : closed(r) && r.verified && !r.winner ? "Free · No prize" : "Free · ₹5 if full"}</span></div>
- <div class="row wrap">${btn((r.joined ? "Registered" : r.announcementOnly || (r.fee && !data.tournamentTest) ? "View event" : "Join tournament") + i("arrow-right"), "room", r.id, "btn primary") || ""}${go("All tournaments", "Tournaments", "btn ghost")}</div></div>
+ <div class="row wrap">${btn((r.joined ? "Registered" : bookingState(r).open ? (r.fee ? "Book test slot" : "Book free slot") : "View event") + i("arrow-right"), "room", r.id, "btn primary") || ""}${go("All tournaments", "Tournaments", "btn ghost")}</div></div>
  <div class="dots">${list
    .slice(0, 6)
    .map((x, j) =>

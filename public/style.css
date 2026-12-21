@@ -2415,3 +2415,20 @@ html[data-mode="dark"] body {
   [data-mode="dark"] .login { margin-top: 5vh; }
   [data-mode="dark"] main:before { opacity: .45; }
 }
+
+/* Booking action — kept immediately below the entry price. */
+.apBooking {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  margin: 10px 0 15px;
+  background: var(--surface);
+}
+.apBooking strong { display:block;font-size:16px; }
+.apBooking small { display:block; color:var(--gray);margin-top:4px;line-height:1.45; }
+.apBooking .btn { min-height:46px;width:100%; }
+.apBooking .btn:disabled { cursor:not-allowed; opacity:.52; box-shadow:none; }
+.cost > div { min-width:0; overflow-wrap:anywhere; }
+.cost > div:last-child strong { font-size:clamp(15px,2.8vw,21px); }

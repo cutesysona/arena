@@ -47,19 +47,40 @@ const steps = (n) =>
     )
     .join("") +
   "</div>";
+// The event's publication status and the ability to reserve a slot are independent.
+function bookingState(r) {
+  if (r.registration || r.joined)
+    return { open: false, title: "Registered", text: "Your slot has already been booked." };
+  if (r.status === "Cancelled") return {open:false,title:"Event cancelled",text:"Bookings are closed."};
+  if (closed(r)) return {open:false,title:"Event completed",text:"Bookings are closed."};
+  if (r.status !== "Open" || r.date <= Date.now())
+    return {open:false,title:"Registration ended",text:"The scheduled match time has arrived or the match has started."};
+  if (r.count >= r.cap) return {open:false,title:"Room full",text:"All slots are booked."};
+  if (r.announcementOnly || (r.fee && !data.tournamentTest))
+    return {open:false,title:"Paid bookings unavailable",text:"The event is published, but real-money tournament registration is not enabled. No payment will be taken."};
+  if (r.host === me?.id)
+    return {open:false,title:"Host account",text:"You cannot book your own event. Use a separate player account to book."};
+  if (me?.role === "staff")
+    return {open:false,title:"Staff account",text:"Sign in with a player account to book."};
+  return {open:true,title:r.fee?"Test booking open":"Booking open",text:r.fee?"Paytm staging · test money only.":"Free registration. Choose an available slot."};
+}
+function bookingLabel(r) {
+  return r.fee ? "Book slot · "+money(r.fee*team(r))+" (test)" : "Book free slot";
+}
+function bookingPanel(r) {
+  const b=bookingState(r);
+  return '<section class="apBooking"><div><strong>'+E(b.title)+'</strong><small>'+E(b.text)+'</small></div>'+
+    (b.open ? btn(me ? bookingLabel(r) : "Sign in to book",me?"slots":"login",r.id,"btn primary full","ticket") :
+      (!closed(r) ? '<button class="btn primary full" disabled>Book slot'+(r.fee?' · '+money(r.fee*team(r)):'')+'</button>'+btn("Preview slot availability","previewSlots",r.id,"btn full","eye") : ''))+
+    '</section>';
+}
 const price = (r) =>
   '<div class="cost"><div><small>' +
   (r.fee ? "PAID ENTRY" : "FREE ENTRY") +
   "</small><strong>" +
   (r.fee ? money(r.fee) + " / player" : "₹0") +
-  "</strong></div><div><small>" +
-  (r.announcementOnly ? "BOOKING STATUS" : r.fee ? "FULL ROOM PRIZES" : "FULL ROOM ONLY") +
-  "</small><strong>" +
-  (r.announcementOnly ? "Not open" : r.fee
-    ? money(r.fee * r.cap * 0.7)
-    : closed(r) && !r.winner && r.verified
-      ? "No prize"
-      : "₹5") +
+  "</strong></div><div><small>BOOKING STATUS</small><strong>" +
+  E(bookingState(r).title) +
   "</strong></div></div>";
 const actionBtn = (title, action, r, p = "", cls = "btn") =>
   btn(title, "operate", [action, r.id, p].join(":"), cls);
@@ -74,6 +95,7 @@ function roomDialog(r, manage = false) {
     reviewer = manage && ["staff", "owner"].includes(view);
   let html =
     price(r) +
+    (!manager && !reviewer && !p ? bookingPanel(r) : "") +
     (!ended
       ? hint(
           "Mobile only · " +
@@ -107,11 +129,11 @@ function roomDialog(r, manage = false) {
   if (r.announcementOnly) html += hint("Public announcement. No registration fee collected or prize promised.");
   if (r.fee && !r.announcementOnly)
     html += line(
-      "Performance " +
+      (data.tournamentTest ? "Simulated performance " : "Historical performance ") +
         money(r.fee * r.cap * 0.6365) +
         " · Winner " +
         money(r.fee * r.cap * 0.0635),
-      "Full-room estimates. Actual prizes use confirmed entries and verified results. Submit your screenshot within 30 minutes after the match.",
+      data.tournamentTest ? "Test estimates only; no real cash prize. Submit your screenshot within 30 minutes to test match review." : "Historical full-room estimates. Real paid bookings are unavailable.",
     );
   if (view === "owner" && r.fee && !r.announcementOnly)
     html += line(
@@ -351,29 +373,7 @@ function roomDialog(r, manage = false) {
         btn("Report gameplay", "complaint", r.id, "btn soft", "flag"),
       );
     if (ended) html += go("Report a payment issue", "Contact", "btn");
-  } else if (
-    !ended &&
-    r.status === "Open" &&
-    r.count < r.cap &&
-    r.date > Date.now() &&
-    r.host !== me?.id
-  ) {
-    html +=
-      r.announcementOnly || (r.fee && !data.tournamentTest)
-        ? hint("Paid bookings are not open for this event. No payment is collected.")
-        : "<br>" +
-          btn(
-            me ? "Choose your slot" : "Sign in to register",
-            me ? "slots" : "login",
-            r.id,
-            "btn primary full",
-            "ticket",
-          );
-  } else
-    html += line(
-      "Registration closed",
-      r.winner ? "Winner · " + E(person(r.winner).name) : E(r.status),
-    );
+  }
   pop(r.title, html);
   modal.dataset.openRoom = r.id;
 }
@@ -451,12 +451,14 @@ function complaint(r) {
       ),
   );
 }
-function slots(r) {
+function slots(r, preview=false) {
+  if (!r) return toast("Room unavailable");
+  if (!preview && (!bookingState(r).open || !me)) return roomDialog(r);
   const t = team(r),
     n = r.cap / t;
   pop(
-    t === 1 ? "Choose a slot" : "Choose a team slot",
-    steps(0) +
+    preview ? "Slot availability" : t === 1 ? "Choose a slot" : "Choose a team slot",
+    (preview ? hint("Read-only preview. No slot will be reserved and no payment will be taken.") : steps(0)) +
       price(r) +
       meter(
         n - r.count / t + " available · " + t + " per slot",
@@ -482,9 +484,9 @@ function slots(r) {
           "<b>Slot " +
           String(k).padStart(2, "0") +
           "</b><small>" +
-          (used ? "Taken" : t > 1 ? t + " players" : "Open") +
+          (used ? "Taken" : preview ? "Unreserved" : t > 1 ? t + " players" : "Open") +
           "</small>";
-        return used
+        return used || preview
           ? "<button disabled>" + label + "</button>"
           : btn(label, "seat", r.id + ":" + k, "apSeat");
       }).join("") +
@@ -493,6 +495,7 @@ function slots(r) {
   );
 }
 function details(r, slot) {
+  if (!r || !me || !bookingState(r).open) return roomDialog(r);
   const old = draft.id === r.id ? draft : {};
   pop(
     team(r) > 1 ? "Team lineup" : "Player details",
@@ -550,6 +553,7 @@ function details(r, slot) {
 function checkout(b) {
   draft = b;
   const r = room(b.id);
+  if (!r || !me || !bookingState(r).open) return roomDialog(r);
   pop(
     "Confirm entry",
     steps(2) +
@@ -1176,6 +1180,8 @@ async function extraClick(a, k, target) {
       return record(target);
     case "localClip":
       return playNative(k);
+    case "previewSlots":
+      return slots(room(k), true);
     case "slots":
       return slots(room(k));
     case "seat": {
