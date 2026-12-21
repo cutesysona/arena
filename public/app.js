@@ -206,6 +206,16 @@ async function api(action = "state", fields = {}, scope = scopeFor(view)) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ ...fields, action, view: watch }),
   });
+  if (action === "backup" && r.ok) {
+    const url = URL.createObjectURL(await r.blob()),
+      link = document.createElement("a");
+    link.href = url;
+    link.download = "arena-" + Date.now() + ".sqlite";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+    modal.close();
+    return;
+  }
   const result = await r.json();
   if (result.error) throw Error(result.error);
   if (result.checkout) {
@@ -418,7 +428,7 @@ function render() {
  ${data.streak ? go(rupees(data.finance.wallet.available), "Withdrawals", "creditChip") + btn("🔥 " + data.streak.count, "streakInfo", "", "dailyChip") : ""}
  ${btn("", "bell", "", "circle " + (unread() ? "unread" : ""), "bell")}
  ${me ? btn(avatar(me) + "<span>" + E(me.name) + "</span>" + i("chevron-down"), "account", "", "profile row") : btn("Sign in", "login", "", "btn primary", "user")}</header>
- <main><div class="content"><div id="streakSlot" aria-live="polite"></div><div id="body"></div><footer class="between wrap">ArenaPass · Community ${view === "public" ? go("Contact support", "Contact", "plain") : btn("Back to website", "public", "", "plain")}</footer></div></main>`;
+ <main><div class="content">${data.tournamentTest ? hint("Paytm sandbox · Test payments only. No real money.") : ""}<div id="streakSlot" aria-live="polite"></div><div id="body"></div><footer class="between wrap">ArenaPass · Community ${view === "public" ? go("Contact support", "Contact", "plain") : btn("Back to website", "public", "", "plain")}</footer></div></main>`;
   body();
   if (tab === "Home" && view === "public") setTimeout(homeCampaign, 250);
   if (tab === "YouTube" && !ytLoaded && !ytBusy) loadYT();
@@ -533,6 +543,7 @@ function roomCard(r, manage = false) {
 }
 const follows = (c) => me?.follows?.includes(c.id);
 function membershipButton(id) {
+  if (person(id).demonetized) return tag("Support paused");
   const active = data.memberships?.some(
     (m) => m.user === me?.id && m.creator === id && m.until > Date.now(),
   );
@@ -731,7 +742,7 @@ function page() {
                       " · " +
                       E(person(d.host).name),
                     d.host === me.id
-                      ? btn("Edit draft", "editDraft")
+                      ? btn("Edit draft", "editDraft", d.id)
                       : tag("Private"),
                   ),
                 )
@@ -894,7 +905,7 @@ function members() {
         line(
           E(u.name) + " " + (u.online ? tag("Online") : ""),
           E(u.email) + " · " + u.role,
-          btn("View", "member", u.id),
+          `<div class="controls">${btn("View", "member", u.id)}${["member", "creator"].includes(u.role) ? btn(u.demonetized ? "Restore monetization" : "Demonetize", u.demonetized ? "restoreMoney" : "stopMoney", u.id) : ""}${u.role === "creator" ? btn("Unverify", "revoke", u.id) : ""}</div>`,
         ),
       )
       .join("") || empty("No matching accounts."),
@@ -977,6 +988,9 @@ function management() {
             : "Verified creator · " + E(me.code),
           create(),
         ) +
+        (owner && data.system
+          ? `<section class="server49"><div><b>Paytm</b><small>${E(data.system.gateway)}</small></div><div><b>Account storage</b><small>${E(data.system.path)} · ${data.system.protectedDB ? "Startup guard on" : "Startup guard off"}</small><small>Check the persistent disk mount in Render.</small></div>${btn("Back up accounts", "backupDB")}</section>`
+          : "") +
         (owner && !channel
           ? `<div class="hint between wrap">Connect your YouTube channel to make public uploads available.${go("Link channel", "Channel & links", "btn primary", "youtube")}</div><br>`
           : "") +
@@ -1257,7 +1271,7 @@ function createRoom() {
             ),
           "two",
         ) +
-        sel("Entry", "entry", ["Free", "Paid"]) +
+        sel("Entry", "entry", me.demonetized ? ["Free"] : ["Free", "Paid"]) +
         '<div hidden id="fee">' +
         field(
           "Entry per player · ₹",
@@ -1269,7 +1283,7 @@ function createRoom() {
         hint(
           data.tournamentTest
             ? "Test event only. Paytm staging uses no real money."
-            : "Save a private draft only. Live paid entries are unavailable. Saving replaces your previous paid draft.",
+            : "Save a private draft only. Live paid entries are unavailable. Each draft is saved separately. Use a staging server for test bookings.",
         ) +
         "</div>" +
         field("Room ID / key (optional)", "secret", "", "text", "") +
@@ -1571,10 +1585,15 @@ document.addEventListener("click", async (e) => {
         if (!me) return auth();
         return pop("Support " + person(k).name, supportForms(person(k)));
       case "editDraft": {
-        const d = data.drafts.find((x) => x.host === me.id);
+        const d = data.drafts.find((x) => x.host === me.id && x.id === k);
         createRoom();
         const f = $("[data-act=create]");
         if (!f || !d) return;
+        const ref = document.createElement("input");
+        ref.type = "hidden";
+        ref.name = "draftId";
+        ref.value = d.id;
+        f.append(ref);
         const field = (k) => f.elements.namedItem(k);
         field("game").value = d.game;
         updateModes();
@@ -1819,9 +1838,40 @@ document.addEventListener("click", async (e) => {
             ),
         );
       }
+      case "stopMoney":
+      case "restoreMoney":
+        if (
+          !confirm(
+            (a === "stopMoney"
+              ? "Pause monetization for "
+              : "Restore monetization for ") +
+              person(k).name +
+              "? Existing balances stay unchanged.",
+          )
+        )
+          return;
+        await api("monetization", { id: k, paused: a === "stopMoney" });
+        break;
+      case "backupDB":
+        return pop(
+          "Private account backup",
+          form(
+            "backup",
+            hint("Store this database securely. Never upload it to GitHub.") +
+              field("Confirm owner password", "password", "", "password"),
+            "Download SQLite",
+          ),
+        );
       case "approve":
       case "reject":
       case "revoke":
+        if (
+          a === "revoke" &&
+          !confirm(
+            "Unverify this creator and end their streams? Their account and history will stay saved.",
+          )
+        )
+          return;
         await api("review", {
           id: k,
           status: {

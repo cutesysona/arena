@@ -39,6 +39,7 @@ document.addEventListener("change", async (e) => {
     }
 });
 function supportForms(c) {
+  if (c.demonetized) return tag("Support paused");
   const v = data.streams.find((x) => x.host === c.id);
   return (
     '<div class="support46"><small>ArenaPass support · ' +
@@ -128,7 +129,8 @@ function supportUI() {
               (x) =>
                 x.id !== me.id &&
                 ["creator", "owner"].includes(x.role) &&
-                !x.sample,
+                !x.sample &&
+                !x.demonetized,
             )
             .map((c) =>
               line(E(c.name), "Verified channel", membershipButton(c.id)),
