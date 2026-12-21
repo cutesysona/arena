@@ -1,9 +1,12 @@
 *
 !lib/
+!lib/**
 !public/
+!public/**
 !games.json
 !server.js
 !Dockerfile
 !package.json
 !package-lock.json
 !restore.cjs
+!import-postgres.cjs
