@@ -6,6 +6,7 @@ RUN npm ci --omit=dev --ignore-scripts
 COPY server.js restore.cjs games.json ./
 COPY lib/ lib/
 COPY public/ public/
+RUN node lib/verify-release.js
 USER node
 ENV PORT=3000 ARENA_LIVE=1
 CMD ["node","server.js"]

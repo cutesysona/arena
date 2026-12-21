@@ -12,6 +12,7 @@ const { DatabaseSync } = require("node:sqlite"),
   games = require("./games.json");
 process.chdir(__dirname);
 if (fs.existsSync(".env")) process.loadEnvFile(".env");
+if (process.env.RENDER === "true") require("./lib/verify-release").verify();
 const Google = require("./lib/google"),
   Arena = require("./lib/arena"),
   Finance = require("./lib/finance"),
@@ -281,6 +282,24 @@ if (process.argv.includes("--reset-owner")) {
   console.log("Owner ID: owner • New password: " + newPass);
   process.exit(0);
 }
+// One-time recovery for an existing persistent database. No other records change.
+const resetPassword = process.env.OWNER_RESET_PASSWORD;
+const resetId = process.env.OWNER_RESET_ID;
+if (resetPassword || resetId) {
+  check(saved && resetPassword && resetId && resetId.length >= 12 &&
+    resetPassword.length >= 16 && resetPassword.length <= 128 &&
+    resetPassword === resetPassword.trim(), "Owner recovery requires an existing database, a new password (16–128 characters), and a unique reset ID (12+ characters).");
+  const marker = crypto.createHash("sha256").update(resetId).digest("hex");
+  if (s.ownerResetId !== marker) {
+    const ownerRecord = s.users.find(u => u.role === "owner");
+    check(ownerRecord, "Owner record missing");
+    ownerRecord.key = hash(resetPassword);
+    s.ownerResetId = marker;
+    s.logs.unshift({name: "System", time: now(), what: "Owner password recovered"});
+    write.run(JSON.stringify(s));
+    console.log("Owner password recovery completed. Remove OWNER_RESET_PASSWORD and OWNER_RESET_ID after signing in.");
+  }
+}
 const sessions = new Map(),
   attempts = new Map();
 const month = () => new Date(now() + 19800000).toISOString().slice(0, 7);
@@ -499,6 +518,8 @@ function snapshot(u, scope) {
             )
         : [],
     supportFunds: u?.funds || 0,
+    release: "5.0.0",
+    paymentDiagnostic: u?.role === "owner" ? (Pay.issue() || (Pay.production ? "Production credentials configured. Verify with a real approved transaction." : "Staging · test only")) : undefined,
     system: own
       ? {
           path: dbPath,
@@ -569,7 +590,7 @@ function vid(url) {
   return v;
 }
 const currentState = () => s;
-function act(b, u, session, res, state = currentState(), checkedJoin = false) {
+function act(b, u, session, res, state = currentState(), checkedPayment = false) {
   const s = state;
   const a = b.action,
     owner = u?.role === "owner",
@@ -794,8 +815,10 @@ function act(b, u, session, res, state = currentState(), checkedJoin = false) {
         "Choose a verified channel",
       );
       const price = num("amount", 1, 5000);
-      check((u.funds || 0) >= price, "Add support funds in Payments first");
-      u.funds -= price;
+      if (!checkedPayment) {
+        check((u.funds || 0) >= price, "Choose Paytm checkout or add support funds first");
+        u.funds -= price;
+      }
     }
     check(
       ![
@@ -808,7 +831,7 @@ function act(b, u, session, res, state = currentState(), checkedJoin = false) {
         "checkOrder",
         "redeem",
       ].includes(a) &&
-        !(a === "join" && find(s.rooms).fee && !(stagingRooms && checkedJoin)),
+        !(a === "join" && find(s.rooms).fee && !(stagingRooms && checkedPayment && !find(s.rooms).announcementOnly)),
       "Payments are paused. No money moved.",
     );
   }
@@ -956,39 +979,16 @@ function act(b, u, session, res, state = currentState(), checkedJoin = false) {
     const fee = num("fee", 0, 10000);
     if (fee) check(!u.demonetized, "Channel monetization paused");
     if (b.entry === "Paid") check(fee > 0, "Set an entry fee");
-    if (
-      fee &&
-      !stagingRooms &&
-      (live || process.env.ARENA_TEST_FIXTURES !== "1")
-    ) {
-      check(b.entry === "Paid", "Paid publishing unavailable");
-      s.drafts ??= [];
-      const previous = b.draftId
-        ? s.drafts.find((d) => d.id === b.draftId && d.host === u.id)
+    check(!fee || b.entry === "Paid" || (process.env.ARENA_TEST_FIXTURES === "1" && !live), "Choose Paid entry");
+    const announcementOnly = !!fee && !stagingRooms &&
+        (live || process.env.ARENA_TEST_FIXTURES !== "1");
+    const previous = b.draftId
+        ? (s.drafts || []).find(d => d.id === b.draftId && d.host === u.id)
         : null;
-      check(!b.draftId || previous, "Draft unavailable");
-      check(
-        previous || s.drafts.filter((d) => d.host === u.id).length < 30,
-        "Edit an existing draft first",
-      );
-      if (previous) s.drafts.splice(s.drafts.indexOf(previous), 1);
-      s.drafts.unshift({
-        id: previous?.id || id(),
-        host: u.id,
-        title: str("title", 70),
-        game,
-        mode,
-        cap,
-        date,
-        fee,
-        rules: str("rules", 800),
-        secret: str("secret", 120, true),
-      });
-      log("Paid event draft saved");
-      return u;
-    }
+    check(!b.draftId || previous, "Draft unavailable");
     s.rooms.unshift({
-      id: id(),
+      id: previous ? previous.id : id(),
+      announcementOnly,
       title: str("title", 70),
       host: u.id,
       game,
@@ -1011,6 +1011,7 @@ function act(b, u, session, res, state = currentState(), checkedJoin = false) {
               ? "1"
               : "board",
     });
+    if (previous) s.drafts.splice(s.drafts.indexOf(previous), 1);
   } else if (a === "stream") {
     check(u.role !== "staff");
     const game = str("game"),
@@ -1506,9 +1507,9 @@ const server = http.createServer(async (req, res) => {
         return json(snapshot(u, scope));
       }
       check(
-        !Pay.production &&
-          (process.env.ARENA_TEST_FIXTURES === "1" ||
-            (stagingRooms && verified.request.action === "join")),
+        ["tip", "membership"].includes(verified.request.action) ||
+          (!Pay.production && (process.env.ARENA_TEST_FIXTURES === "1" ||
+            (stagingRooms && verified.request.action === "join"))),
       );
       b = verified.request;
       check(
@@ -1518,13 +1519,15 @@ const server = http.createServer(async (req, res) => {
       );
     } else if (
       Pay.enabled() &&
-      !Pay.production &&
-      (process.env.ARENA_TEST_FIXTURES === "1" ||
-        (stagingRooms && b.action === "join")) &&
+      ((["tip", "membership"].includes(b.action) && b.payWith === "Paytm") ||
+        (!Pay.production && (process.env.ARENA_TEST_FIXTURES === "1" ||
+         (stagingRooms && b.action === "join")))) &&
       ["tip", "membership", "campaign", "join"].includes(b.action) &&
       !(b.action === "join" && s.rooms.find((x) => x.id === b.id)?.fee === 0)
     ) {
       checkUser();
+      // Validate a direct order without subtracting support funds. Finalization
+      // requires separately verified Paytm status; client-provided flags cannot grant support.
       const o = Pay.order(s, u, b, scope, id);
       // Validate the entire request on a discarded copy before opening checkout.
       const scratch = structuredClone(s);
@@ -1541,6 +1544,9 @@ const server = http.createServer(async (req, res) => {
       (s.orders ??= []).unshift(o);
       save();
       return json({ checkout });
+    }
+    if (["tip", "membership"].includes(b.action) && b.payWith === "Paytm" && !verified) {
+      throw Error("Paytm checkout unavailable. No funds spent.");
     }
     if (b.action === "discover") {
       const result = await YouTube.discover(b, s.config);
@@ -1577,7 +1583,7 @@ const server = http.createServer(async (req, res) => {
           s.notices.unshift({
             to: "host",
             time: now(),
-            message: "Paytm test payment needs review · " + failed.id,
+            message: "Paytm payment needs review · " + failed.id,
           });
           save();
         }

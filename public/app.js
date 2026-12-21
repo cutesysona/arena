@@ -238,7 +238,8 @@ async function api(action = "state", fields = {}, scope = scopeFor(view)) {
   me = data.me;
 }
 function error(e) {
-  if (modal.open) $("#modal .error").textContent = e.message;
+  const target = modal.open ? $("#modal .error") : $(".login .error");
+  if (target) target.textContent = e.message;
   else toast(e.message);
 }
 function auth(register = false, owner = false) {
@@ -296,7 +297,7 @@ function auth(register = false, owner = false) {
       ? ""
       : `<br>${btn(register ? "Already registered? Sign in" : "Don’t have an account? Create account", register ? "login" : "register", "", "plain")}`);
   if (owner)
-    app.innerHTML = `<div class="login">${logo}${panel("Owner sign in", "<p>Private access for ArenaPass administrators.</p>" + html)}</div>`;
+    app.innerHTML = `<div class="login">${logo}${panel("Owner sign in", "<p>Private access for ArenaPass administrators.</p>" + html)}<p class="release-note">ArenaPass · v5.0.0</p></div>`;
   else pop(register ? "Join ArenaPass" : "Welcome back", html);
 }
 async function workspace(v) {
@@ -428,7 +429,7 @@ function render() {
  ${data.streak ? go(rupees(data.finance.wallet.available), "Withdrawals", "creditChip") + btn("🔥 " + data.streak.count, "streakInfo", "", "dailyChip") : ""}
  ${btn("", "bell", "", "circle " + (unread() ? "unread" : ""), "bell")}
  ${me ? btn(avatar(me) + "<span>" + E(me.name) + "</span>" + i("chevron-down"), "account", "", "profile row") : btn("Sign in", "login", "", "btn primary", "user")}</header>
- <main><div class="content">${data.tournamentTest ? hint("Paytm sandbox · Test payments only. No real money.") : ""}<div id="streakSlot" aria-live="polite"></div><div id="body"></div><footer class="between wrap">ArenaPass · Community ${view === "public" ? go("Contact support", "Contact", "plain") : btn("Back to website", "public", "", "plain")}</footer></div></main>`;
+ <main><div class="content">${data.tournamentTest ? hint("Paytm sandbox · Test payments only. No real money.") : ""}<div id="streakSlot" aria-live="polite"></div><div id="body"></div><footer class="between wrap">ArenaPass · v5.0.0 ${view === "public" ? go("Contact support", "Contact", "plain") : btn("Back to website", "public", "", "plain")}</footer></div></main>`;
   body();
   if (tab === "Home" && view === "public") setTimeout(homeCampaign, 250);
   if (tab === "YouTube" && !ytLoaded && !ytBusy) loadYT();
@@ -511,8 +512,8 @@ function hero() {
   return `<section class="hero" style="--hero:url(/media/${r.art === "board" ? "3" : r.art}.webp)"><div>
  <div class="eyebrow">${i("trophy")} Featured tournament</div>
  <h1>${E(r.game)}<br><span>${E(r.title)}</span></h1>
- <div class="meta wrap"><span>${i("calendar-days")}${date(r.date)}</span><span>${i("users")}${r.cap} players</span><span>${i("ticket")}${r.fee ? "Paid · " + money(r.fee) : closed(r) && r.verified && !r.winner ? "Free · No prize" : "Free · ₹5 if full"}</span></div>
- <div class="row wrap">${btn((r.joined ? "Registered" : "Join tournament") + i("arrow-right"), "room", r.id, "btn primary") || ""}${go("All tournaments", "Tournaments", "btn ghost")}</div></div>
+ <div class="meta wrap"><span>${i("calendar-days")}${date(r.date)}</span><span>${i("users")}${r.cap} players</span><span>${i("ticket")}${r.fee ? "Paid · " + money(r.fee) + (r.announcementOnly ? " · Booking not open" : "") : closed(r) && r.verified && !r.winner ? "Free · No prize" : "Free · ₹5 if full"}</span></div>
+ <div class="row wrap">${btn((r.joined ? "Registered" : r.announcementOnly || (r.fee && !data.tournamentTest) ? "View event" : "Join tournament") + i("arrow-right"), "room", r.id, "btn primary") || ""}${go("All tournaments", "Tournaments", "btn ghost")}</div></div>
  <div class="dots">${list
    .slice(0, 6)
    .map((x, j) =>
@@ -539,7 +540,7 @@ function streamCard(v) {
 }
 function roomCard(r, manage = false) {
   return `<button data-a="${manage ? "manage" : "room"}" data-key="${r.id}" class="card ${closed(r) ? "past" : ""}"><span class="shot">${photo(r)}<span class="status">${r.host === "host" ? "Official" : "Creator room"}</span><span class="views">${r.fee ? "Paid · " + money(r.fee) : closed(r) && r.verified && !r.winner ? "Free · No prize" : "Free · ₹5 if full"}</span></span>
- <div class="pad"><div class="between"><h3>${E(r.title)}</h3>${tag(closed(r) ? "Closed" : r.joined ? "Joined" : r.status)}</div><p>${E(r.game)} · ${E(r.mode)}</p><div class="between"><small>${date(r.date)}</small><small>${r.size > 1 ? r.count / r.size + "/" + r.cap / r.size + " teams" : r.count + "/" + r.cap + " players"}</small></div><div class="progress"><div style="width:${(100 * r.count) / r.cap}%"></div></div></div></button>`;
+ <div class="pad"><div class="between"><h3>${E(r.title)}</h3>${tag(closed(r) ? "Closed" : r.joined ? "Joined" : r.announcementOnly ? "Announced" : r.status)}</div><p>${E(r.game)} · ${E(r.mode)}</p><div class="between"><small>${date(r.date)}</small><small>${r.size > 1 ? r.count / r.size + "/" + r.cap / r.size + " teams" : r.count + "/" + r.cap + " players"}</small></div><div class="progress"><div style="width:${(100 * r.count) / r.cap}%"></div></div></div></button>`;
 }
 const follows = (c) => me?.follows?.includes(c.id);
 function membershipButton(id) {
@@ -729,7 +730,7 @@ function page() {
         ) +
         (view !== "public" && data.drafts.length
           ? panel(
-              "Private paid drafts",
+              "Previous drafts · ready to publish",
               data.drafts
                 .map((d) =>
                   line(
@@ -742,7 +743,7 @@ function page() {
                       " · " +
                       E(person(d.host).name),
                     d.host === me.id
-                      ? btn("Edit draft", "editDraft", d.id)
+                      ? btn("Review & publish", "editDraft", d.id)
                       : tag("Private"),
                   ),
                 )
@@ -1283,7 +1284,7 @@ function createRoom() {
         hint(
           data.tournamentTest
             ? "Test event only. Paytm staging uses no real money."
-            : "Save a private draft only. Live paid entries are unavailable. Each draft is saved separately. Use a staging server for test bookings.",
+            : "Your event will be published publicly. Paid registration is not open until an approved e-sports payment flow is available. No money will be collected.",
         ) +
         "</div>" +
         field("Room ID / key (optional)", "secret", "", "text", "") +
@@ -1436,7 +1437,7 @@ document.addEventListener("submit", async (e) => {
     }
     if (
       ["membership", "tip"].includes(act) &&
-      !confirm("Spend ₹" + b.amount + " from support funds?")
+      !confirm(b.payWith === "Paytm" ? "Continue to Paytm for ₹" + b.amount + "?" : "Spend ₹" + b.amount + " from support funds?")
     )
       return;
     await api(act, b);
@@ -1491,7 +1492,7 @@ document.addEventListener("submit", async (e) => {
       navigate(view === "owner" ? "All tournaments" : "My rooms");
       return toast(
         b.entry === "Paid" && !data.tournamentTest
-          ? "Private draft saved"
+          ? "Tournament published · paid booking not open"
           : "Tournament published",
       );
     }
@@ -1527,7 +1528,7 @@ document.addEventListener("change", (e) => {
     $("[data-act=create] button.primary").textContent = e.target.selectedIndex
       ? data.tournamentTest
         ? "Publish test tournament"
-        : "Save private draft"
+        : "Publish tournament"
       : "Publish tournament";
     $("[name=fee]").value = e.target.selectedIndex ? 20 : 0;
   }
@@ -1567,7 +1568,7 @@ document.addEventListener("click", async (e) => {
   try {
     switch (a) {
       case "lights":
-        localStorage.apMode = document.documentElement.dataset.mode =
+        localStorage.apMode50 = document.documentElement.dataset.mode =
           document.documentElement.dataset.mode === "dark" ? "light" : "dark";
         return;
       case "fundDecision":
@@ -1608,6 +1609,8 @@ document.addEventListener("click", async (e) => {
         field("date").value = start.toISOString().slice(0, 16);
         return;
       }
+      case "reloadPage":
+        return location.reload();
       case "menu":
         return $("aside").classList.toggle("open");
       case "public":
@@ -2114,4 +2117,7 @@ async function start() {
     }
   }, 5500);
 }
-start().catch(error);
+start().catch((e) => {
+  if (!app.innerHTML) app.innerHTML = `<div class="login">${logo}${panel("Could not load ArenaPass", "<p>" + E(e.message) + "</p><button class=\"btn primary full\" data-a=\"reloadPage\">Retry</button>")}</div>`;
+  else error(e);
+});

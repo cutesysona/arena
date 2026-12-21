@@ -53,9 +53,9 @@ const price = (r) =>
   "</small><strong>" +
   (r.fee ? money(r.fee) + " / player" : "₹0") +
   "</strong></div><div><small>" +
-  (r.fee ? "FULL ROOM PRIZES" : "FULL ROOM ONLY") +
+  (r.announcementOnly ? "BOOKING STATUS" : r.fee ? "FULL ROOM PRIZES" : "FULL ROOM ONLY") +
   "</small><strong>" +
-  (r.fee
+  (r.announcementOnly ? "Not open" : r.fee
     ? money(r.fee * r.cap * 0.7)
     : closed(r) && !r.winner && r.verified
       ? "No prize"
@@ -92,7 +92,7 @@ function roomDialog(r, manage = false) {
     line(
       E(r.game) + " · " + E(r.mode),
       date(r.date) + " · " + r.cap / t + " × " + t + " players",
-      tag(ended ? "Closed" : r.status),
+      tag(ended ? "Closed" : r.announcementOnly ? (r.status === "Live" ? "Live · booking closed" : "Announced") : r.status),
     ) +
     meter(
       t > 1 ? "Team slots · " + r.count + " players" : "Registered",
@@ -104,7 +104,8 @@ function roomDialog(r, manage = false) {
     hint(
       "Mobile only · No PC or emulator. The host checks game IDs and fair play.",
     );
-  if (r.fee)
+  if (r.announcementOnly) html += hint("Public announcement. No registration fee collected or prize promised.");
+  if (r.fee && !r.announcementOnly)
     html += line(
       "Performance " +
         money(r.fee * r.cap * 0.6365) +
@@ -112,7 +113,7 @@ function roomDialog(r, manage = false) {
         money(r.fee * r.cap * 0.0635),
       "Full-room estimates. Actual prizes use confirmed entries and verified results. Submit your screenshot within 30 minutes after the match.",
     );
-  if (view === "owner" && r.fee)
+  if (view === "owner" && r.fee && !r.announcementOnly)
     html += line(
       "Owner estimate · 20%",
       "Full capacity less VIP credits · " +
@@ -137,7 +138,7 @@ function roomDialog(r, manage = false) {
         "Update match",
         r.id,
       );
-    if (manager && r.fee && !ended)
+    if (manager && r.fee && !ended && !r.announcementOnly)
       html += hint(
         "VIP · " +
           (r.count === r.cap ? "Full room" : "Unlocks at full capacity") +
@@ -191,7 +192,7 @@ function roomDialog(r, manage = false) {
             "btn primary",
           );
     }
-    if (past && r.fee) {
+    if (past && r.fee && !r.announcementOnly) {
       html += line(
         "Host deadline",
         date(r.finished + 86400000),
@@ -358,8 +359,8 @@ function roomDialog(r, manage = false) {
     r.host !== me?.id
   ) {
     html +=
-      r.fee && !data.tournamentTest
-        ? hint("Paid registration is paused.")
+      r.announcementOnly || (r.fee && !data.tournamentTest)
+        ? hint("Paid bookings are not open for this event. No payment is collected.")
         : "<br>" +
           btn(
             me ? "Choose your slot" : "Sign in to register",
@@ -903,7 +904,7 @@ function finances() {
   const ads = data.ledger.filter((x) => x.type === "Website ads" && !x.sample);
   const gross = ads.reduce((n, t) => n + t.amount, 0),
     share = ads.reduce((n, t) => n + t.share, 0);
-  const rooms = data.rooms.filter((r) => r.fee && r.status !== "Cancelled"),
+  const rooms = data.rooms.filter((r) => r.fee && !r.announcementOnly && r.status !== "Cancelled"),
     pool = rooms.reduce((n, r) => n + r.players.length * r.size * r.fee, 0);
   return (
     head(

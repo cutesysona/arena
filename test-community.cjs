@@ -163,7 +163,7 @@ async function main() {
   const draft = {
     entry: "Paid",
     fee: 20,
-    title: "Private cup",
+    title: "Published cup",
     game: "Free Fire",
     mode: "Battle Royale · Solo",
     cap: 48,
@@ -171,9 +171,12 @@ async function main() {
     rules: "Mobile only",
   };
   await app("m", "create", draft, 403);
-  assert.equal((await call("o", "admin", "create", draft)).drafts.length, 1);
-  assert.equal((await app("m", "state")).drafts.length, 0);
-  assert(!(await app("m", "state")).rooms.some((r) => r.title === draft.title));
+  assert.equal((await call("o", "admin", "create", draft)).drafts.length, 0);
+  const announced = (await app("m", "state")).rooms.find(r => r.title === draft.title);
+  assert(announced.announcementOnly);
+  await app("m", "join", {id: announced.id, slot: 1, uid: "123", gameId: "Player", mobile: "on", method: "Wallet"}, 400);
+  await call("o", "admin", "manage", {id: announced.id, status:"Live", secret:""});
+  assert.equal((await app("m", "state")).rooms.find(r=>r.id===announced.id).status, "Live");
   for (const name of ["agent", "other"]) {
     const creds = {
       name,
@@ -202,32 +205,28 @@ async function main() {
       (t) => t.kind === "channel" && t.state === "Done",
     ),
   );
-  assert.equal((await call("m", "creator", "create", draft)).drafts.length, 1);
-  assert.equal((await call("o", "admin", "state")).drafts.length, 2);
+  const created = await call("m", "creator", "create", draft);
+  const creatorCup = created.rooms.find(r => r.host===uid);
+  assert(creatorCup.announcementOnly);
+  assert.equal((await call("o", "admin", "state")).drafts.length, 0);
+  await call("m", "creator", "manage", {id:creatorCup.id,status:"Completed",secret:""});
   const toggle = { id: uid, paused: true };
   await call(who, "staff", "monetization", toggle, 403);
   await call("m", "creator", "monetization", toggle, 403);
   const admin = await call("o", "admin", "monetization", toggle);
   assert(admin.system.gateway.includes("off"));
   assert(!(await app("m", "state")).system);
+  assert(!(await app("m", "state")).paymentDiagnostic);
   await call("m", "creator", "create", draft, 400);
   await call("o", "admin", "monetization", { id: uid, paused: false });
   const updated = await call("m", "creator", "create", draft);
-  assert.equal(updated.drafts.length, 2);
-  assert.equal(
-    (
-      await call("m", "creator", "create", {
-        ...draft,
-        draftId: updated.drafts[0].id,
-      })
-    ).drafts.length,
-    2,
-  );
+  assert.equal(updated.rooms.filter(r=>r.host===uid).length, 2);
+  assert(updated.rooms.filter(r=>r.host===uid).every(r=>r.announcementOnly));
   await call("o", "admin", "review", { id: uid, status: "Revoked" });
   await call("m", "creator", "create", draft, 403);
   assert.equal((await app("m", "state")).me.id, uid);
   console.log(
-    "PASS private drafts, manual funding disabled, staff review and isolation",
+    "PASS public announcements, manual funding disabled, staff review and isolation",
   );
   console.log(
     "PASS zero startup, credit exclusion, payment pause, referrer, publishing permissions, moderation isolation, stop live and promotion deduplication",

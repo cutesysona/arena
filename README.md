@@ -1,10 +1,12 @@
-# ArenaPass 4.9
+> **Current deployment and recovery instructions: [UPDATE.md](UPDATE.md).** Use the 5.0 release manifest, the review-branch script, and existing persistent storage. New paid event listings are public; production tournament-entry fee collection is not enabled.
+
+# ArenaPass 5.0.0 · Nightfall
 
 Read UPDATE.md before deploying. Paytm is optional and off by default.
 
 ## Run on Windows
 
-Extract the ZIP first. In VS Code choose File → Open Folder and select ArenaPass49. Open Terminal → New Terminal. Node.js 24 or later is required.
+Extract the ZIP first. In VS Code choose File → Open Folder and select ArenaPass50. Open Terminal → New Terminal. Node.js 24 or later is required.
 
 ```powershell
 node --version
@@ -47,7 +49,7 @@ The support calculation for future memberships and Superchat is 70% to the host 
 
 1. Compare the included code against your deployed branch and keep any later custom changes. Create a private backup of the current code and a consistent copy or snapshot of the SQLite data directory. Verify the backup can be restored before deploying. If the service uses temporary storage, preserve the database before restarting.
 2. Test this folder locally. In a separate branch of your existing repository, replace the application files at the same level as package.json. Include public/updates.js. Keep your existing .env, database, Git metadata and secrets outside the upload. Check the diff before merging. Automatic deployments can start when you push to a connected branch.
-3. Keep the same single Node service and persistent disk path. Use npm ci --ignore-scripts to build and npm start to run. Set ARENA_LIVE=1, ARENA_DATA_DIR to the directory already containing arena.sqlite, and ARENA_URL to the exact HTTPS origin without a trailing slash. For the address shown in your recording use https://arena-2q6f.onrender.com if still current. Set OWNER_PASSWORD privately to 16 or more characters. Existing accounts keep their existing passwords. Preserve PILOT_PASSWORD if your test site is access restricted. The included render.yaml is a template for a new service only.
+3. Keep the same single Node service and persistent disk path. Use npm ci --ignore-scripts && node lib/verify-release.js to build and npm start to run. Set ARENA_LIVE=1, ARENA_DATA_DIR to the directory already containing arena.sqlite, and ARENA_URL to the exact HTTPS origin without a trailing slash. For the address shown in your recording use https://arena-2q6f.onrender.com if still current. Set OWNER_PASSWORD privately to 16 or more characters. Existing accounts keep their existing passwords. Preserve PILOT_PASSWORD if your test site is access restricted. The included render.yaml is a template for a new service only.
 4. Keep YOUTUBE_API_KEY for YouTube discovery. Without it, use direct links and a limited catalog. For email set RESEND_API_KEY and STREAK_FROM to a verified sender. Optional Google login uses GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET with the origin plus /google-callback. Restart after configuration. Check /healthz, sign in with an existing account, verify balances and test a new registration in a separate browser.
 5. Optional AdSense settings are ADSENSE_CLIENT, ADSENSE_SLOT and ADSENSE_ENABLED=1 for the standalone /play-guide article only. No ads are inserted into YouTube playback. No ad account, domain, sender or payment account has been connected by this package.
 6. Before public distribution review CREDITS.md and replace sample art and avatars with assets you own or have licensed. Review privacy requirements and set upload limits and retention for your audience. This single-process SQLite build stores images and messages with the app data. Monitor disk use and back it up. External delivery and live video depend on your provider accounts and embed permissions.

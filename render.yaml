@@ -3,7 +3,7 @@ services:
     name: arenapass
     runtime: node
     plan: starter
-    buildCommand: npm ci --ignore-scripts
+    buildCommand: npm ci --ignore-scripts && node lib/verify-release.js
     startCommand: npm start
     healthCheckPath: /healthz
     disk:
