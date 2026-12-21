@@ -1,0 +1,15 @@
+ArenaPass 5.4.0 validation
+
+Existing full npm test suite: passed (including mocked Paytm signatures and status validation, role isolation, room workflows, persistent SQLite compatibility and public beta).
+
+Local actual PostgreSQL 18.3 server integration: passed.
+- Startup guard rejects an empty database when guard is enabled.
+- Registered member and created a free tournament with owner account.
+- Exported owner SQLite-format account backup.
+- Stopped the web process and restarted with no SQLite data directory.
+- Member signed in using original credentials and tournament remained saved.
+- Imported owner backup into a separate empty PostgreSQL database and signed in.
+- Production/sandbox mismatch and import overwrites were rejected.
+- Competing stale snapshot update was rejected; unavailable PostgreSQL did not fall back to SQLite.
+
+These tests used disposable local databases, not the user's Render service or live Paytm API. Paytm 501 remains a separate configuration/gateway issue. One instance only; small-scale beta architecture.

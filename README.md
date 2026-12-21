@@ -1,12 +1,12 @@
-> **Current deployment and recovery instructions: [UPDATE.md](UPDATE.md).** Use the 5.0 release manifest, the review-branch script, and existing persistent storage. New paid event listings are public; production tournament-entry fee collection is not enabled.
+> **Current deployment and recovery instructions: [UPDATE.md](UPDATE.md).** Use the 5.4 release manifest, the review-branch script, and the PostgreSQL migration instructions. For Render PostgreSQL, set ARENA_STORAGE=postgres and DATABASE_URL. The optional SQLite mode needs persistent disk storage. New paid event listings are public; production tournament-entry fee collection is not enabled.
 
-# ArenaPass 5.3.0 · Nightfall
+# ArenaPass 5.4.0 · Nightfall
 
 Read UPDATE.md before deploying. Paytm is optional and off by default.
 
 ## Run on Windows
 
-Extract the ZIP first. In VS Code choose File → Open Folder and select ArenaPass50. Open Terminal → New Terminal. Node.js 24 or later is required.
+Extract the ZIP first. In VS Code choose File → Open Folder and select ArenaPass54. Open Terminal → New Terminal. Node.js 24 or later is required.
 
 ```powershell
 node --version

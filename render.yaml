@@ -19,6 +19,8 @@ services:
         value: "24.x"
       - key: ARENA_LIVE
         value: "1"
+      - key: ARENA_STORAGE
+        value: sqlite
       - key: ARENA_DATA_DIR
         value: /var/data
       - key: ARENA_URL

@@ -1,7 +1,7 @@
 {
   "name": "arenapass",
   "private": true,
-  "version": "5.3.0",
+  "version": "5.4.0",
   "scripts": {
     "start": "node server.js",
     "dev": "node server.js",
@@ -11,6 +11,7 @@
     "node": ">=24"
   },
   "dependencies": {
-    "paytmchecksum": "1.5.1"
+    "paytmchecksum": "1.5.1",
+    "pg": "8.16.3"
   }
 }

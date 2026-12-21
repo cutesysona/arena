@@ -3,7 +3,7 @@ WORKDIR /app
 RUN mkdir -p /data && chown node:node /data
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts
-COPY server.js restore.cjs games.json ./
+COPY server.js restore.cjs import-postgres.cjs games.json ./
 COPY lib/ lib/
 COPY public/ public/
 RUN node lib/verify-release.js

@@ -1,3 +1,32 @@
+# NEW 5.4 — PostgreSQL persistence on Render
+
+The previously supplied 5.3 backend stored its entire state in SQLite and ignored DATABASE_URL. 5.4 adds the pg driver and a PostgreSQL JSONB state row, with separate sandbox and production scopes, guarded writes, and no silent fallback to local files. It is designed for a single ArenaPass web instance and small-scale testing, not a horizontally scaled or production-finance system.
+
+## Before deploying
+
+1. **Do not redeploy your existing free service yet.** Download the current accounts from Owner dashboard → Back up accounts. Keep `arena-backup.sqlite` in a private folder outside Git. Previously erased accounts cannot be recovered unless you have an earlier backup. This backup includes accounts, creators, settings, balances, rooms, orders, and other application state.
+2. Rotate the exposed database credential and paste the new **Internal Database URL** in Render → arena → Environment. Both resources should be in the same region and account. Never share or commit either URL.
+3. Extract the full ZIP. For a fresh first-time installation, set `ARENA_STORAGE=postgres` and `DATABASE_URL` on the existing Docker service. Set `ARENA_REQUIRE_EXISTING_DB=0` only if you intend to initialize a genuinely empty database scope. To migrate accounts, import the backup *before* deploying (next subsection), then set guard to `1` before deploying. Keep `ARENA_LIVE=1`, `ARENA_SANDBOX=1` for your test service, and the other test settings unchanged. Do not change payment environment or move test balances into production.
+4. Upload the complete folder tree, including package-lock.json, lib/release.json, lib/postgres-store.js and Dockerfile. The ZIP excludes node_modules. Docker runs npm ci; do not run npm install during deploy. Existing Docker service does not need re-creation or Blueprint plan changes. The included render.yaml remains an alternative paid SQLite-disk Blueprint, not the PostgreSQL setup.
+5. Wait for Render logs: `Account storage: PostgreSQL · sandbox · new database initialized` or `existing accounts loaded`. Create one test account, sign out, sign in; then enable `ARENA_REQUIRE_EXISTING_DB=1` and redeploy. Confirm the same test account and owner settings survive. If the database is unavailable/missing with the guard on, deployment fails rather than seeding new accounts. A second instance cannot overwrite a newer saved revision; if an overlapping deployment conflicts, retry once the old instance stops. Sessions remain in-memory; users may need to sign in again, but should not have to register again.
+6. Download owner backups regularly. Render free PostgreSQL expires after 30 days; upgrade or arrange a supported durable database before expiration. The free database does not provide managed backups. The account export remains a portable SQLite file. Keep it secure; it contains sensitive data. Never import a sandbox backup into production.
+
+## Optional: import current 5.3 accounts into empty PostgreSQL before deployment
+
+On your PC in the extracted 5.4 folder, use Node 24+ and `npm ci --ignore-scripts`. Create a private ignored file named `.env.import` containing only `DATABASE_URL=` followed by the newly rotated **External Database URL** from the Render PostgreSQL dashboard, with `sslmode=require` as appropriate. Never paste this URL in chat, Git, or a screenshot. Copy or refer to the saved owner backup (keep it outside the Git worktree). If your existing website was a hosted sandbox, run:
+
+```
+node --env-file=.env.import import-postgres.cjs "C:\private\arena-backup.sqlite" sandbox
+```
+
+Use `production` only for a genuine production backup that was not a test environment. Import refuses existing destination rows, incompatible environments and demo data. If import succeeds, use the updated Internal Database URL in Render and set the startup guard to `1` before deployment. If the new database already has accounts, do not delete them or overwrite them—stop and reconcile the two backups separately. After import remove the local private `.env.import` file securely.
+
+## Payments
+
+This update fixes storage, not the merchant-side Paytm result 501. Keep the existing signature/status verification; don't grant balances from unverified responses. Follow the 5.3 payment setup below. For public beta use checkout off. Test payments are not real money. Real payment and prize-funded features require separate gateway approval and applicable compliance.
+
+---
+
 # ArenaPass 5.3.0 — Nightfall update
 
 ## NEW: Public beta or private Paytm test (choose one)

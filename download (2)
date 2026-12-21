@@ -1,10 +1,8 @@
-node_modules/
-*.sqlite*
-.env
-.arena-instance.sqlite*
-.env.*
-!.env.example
-*.log
-*.pem
-*.key
-*.zip
+# Keep release checksum bytes unchanged across Windows/Linux checkouts.
+lib/** -text
+public/** -text
+server.js -text
+restore.cjs -text
+games.json -text
+package.json -text
+package-lock.json -text

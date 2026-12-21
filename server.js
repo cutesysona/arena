@@ -5,6 +5,7 @@ if (Number(process.versions.node.split(".")[0]) < 24) {
   );
   process.exit(1);
 }
+async function main() {
 const http = require("node:http"),
   fs = require("node:fs"),
   crypto = require("node:crypto");
@@ -60,32 +61,44 @@ if (
   throw Error(
     "Sandbox needs staging mode and a private PILOT_PASSWORD (16+ characters)",
   );
+const mode = process.env.ARENA_STORAGE || (process.env.DATABASE_URL ? "postgres" : "sqlite");
+if (!["postgres", "sqlite"].includes(mode)) throw Error("ARENA_STORAGE must be postgres or sqlite");
+const postgres = mode === "postgres";
+if (process.env.RENDER === "true" && !postgres && process.env.ARENA_STORAGE !== "sqlite")
+  throw Error("Set ARENA_STORAGE=postgres with DATABASE_URL, or explicitly configure a paid persistent SQLite disk. Refusing temporary storage on Render.");
+const protectedDB = process.env.ARENA_REQUIRE_EXISTING_DB === "1";
 const baseDir = process.env.ARENA_DATA_DIR || "/data";
 const dataDir = baseDir + (Pay.hostedTest ? "/sandbox" : "");
-if (Pay.hostedTest) fs.mkdirSync(dataDir, { recursive: true, mode: 0o700 });
-const protectedDB = process.env.ARENA_REQUIRE_EXISTING_DB === "1";
-const dbPath = live ? dataDir + "/arena.sqlite" : "arena.sqlite";
-if (protectedDB && !fs.existsSync(dbPath))
-  throw Error(
-    "Existing database missing. Check disk or restore backup. No accounts initialized.",
-  );
-const instanceLock = new DatabaseSync(
-  live ? dataDir + "/lock.sqlite" : ".arena-instance.sqlite",
-);
-try {
-  instanceLock.exec("PRAGMA busy_timeout=0; BEGIN IMMEDIATE");
-} catch (error) {
-  if (/locked|busy/i.test(error.message)) {
-    console.error(
-      "ArenaPass is already running from this folder. Open the URL printed in the first terminal, or stop it with Ctrl+C before restarting.",
-    );
-  } else {
-    console.error("Could not lock the project folder: " + error.message);
-  }
-  instanceLock.close();
-  process.exit(1);
+const storageScope = !live ? "development" : Pay.hostedTest ? "sandbox" : "production";
+const dbPath = postgres ? "PostgreSQL · " + storageScope : live ? dataDir + "/arena.sqlite" : "arena.sqlite";
+let db, pgStore, instanceLock;
+function storageFault(error) {
+  console.error(error.message);
+  process.exit(1); // Never continue with stale state or quietly initialize a new database.
 }
-process.once("exit", () => instanceLock.close());
+if (postgres) {
+  pgStore = await require("./lib/postgres-store").open(process.env.DATABASE_URL, storageScope, storageFault);
+} else {
+  if (Pay.hostedTest) fs.mkdirSync(dataDir, { recursive: true, mode: 0o700 });
+  if (protectedDB && !fs.existsSync(dbPath)) throw Error("Existing database missing. Check disk or restore backup. No accounts initialized.");
+  instanceLock = new DatabaseSync(live ? dataDir + "/lock.sqlite" : ".arena-instance.sqlite");
+  try { instanceLock.exec("PRAGMA busy_timeout=0; BEGIN IMMEDIATE"); }
+  catch (error) {
+    if (/locked|busy/i.test(error.message)) console.error("ArenaPass is already running from this folder. Open the URL printed in the first terminal, or stop it with Ctrl+C before restarting.");
+    else console.error("Could not lock the project folder: " + error.message);
+    instanceLock.close();
+    process.exit(1);
+  }
+  process.once("exit", () => instanceLock.close());
+}
+// Serialize API mutations and maintenance, including external awaits, so a
+// committed snapshot cannot race another request in this process.
+let tail = Promise.resolve();
+function exclusive(fn) {
+  const result = tail.then(fn);
+  tail = result.catch(() => {});
+  return result;
+}
 const id = () => crypto.randomBytes(18).toString("hex"),
   now = () => Date.now(),
   day = 86400000;
@@ -94,8 +107,10 @@ const hash = (pass, salt = id()) =>
 function check(ok, error = "Permission denied") {
   if (!ok) throw Error(error);
 }
-const db = new DatabaseSync(live ? dataDir + "/arena.sqlite" : "arena.sqlite");
-db.exec("CREATE TABLE IF NOT EXISTS arena(id INTEGER PRIMARY KEY,data TEXT)");
+if (!postgres) {
+  db = new DatabaseSync(dbPath);
+  db.exec("CREATE TABLE IF NOT EXISTS arena(id INTEGER PRIMARY KEY,data TEXT)");
+}
 function seed() {
   const password =
     process.env.OWNER_PASSWORD || crypto.randomBytes(16).toString("base64url");
@@ -225,6 +240,7 @@ function seed() {
 }
 // Keep seven daily recovery points on the same volume. Copy backups off-host separately.
 function backupDay() {
+  if (postgres) return; // PostgreSQL backups are exported through the owner console.
   const dir = dataDir + "/backups";
   const stamp = new Date().toISOString().slice(0, 10);
   const target = dir + "/arena-" + stamp + ".sqlite";
@@ -247,14 +263,18 @@ function backupDay() {
     console.error("Daily backup failed", err.message);
   }
 }
-const write = db.prepare("INSERT OR REPLACE INTO arena VALUES(1,?)");
-const saved = db.prepare("SELECT data FROM arena WHERE id=1").get();
+const sqlWriter = !postgres && db.prepare("INSERT OR REPLACE INTO arena VALUES(1,?)");
+const write = { async run(data) {
+  if (!postgres) return sqlWriter.run(data);
+  try { await pgStore.write(data); } catch (error) { storageFault(error); }
+} };
+const saved = postgres ? await pgStore.read() : db.prepare("SELECT data FROM arena WHERE id=1").get();
 if (protectedDB && !saved)
-  throw Error("No account record in database. Restore backup.");
+  throw Error("No account record in database. Restore backup. No new accounts initialized.");
 if (live && saved) backupDay();
-if (live) setInterval(backupDay, 3600000).unref();
+if (live && !postgres) setInterval(backupDay, 3600000).unref();
 let s = saved ? JSON.parse(saved.data) : seed();
-if (protectedDB && !s.users?.some((x) => x.role === "owner"))
+if ((protectedDB || (postgres && saved)) && !s.users?.some((x) => x.role === "owner"))
   throw Error("Owner record missing. Check database.");
 if (live && saved && !!s.sandbox !== Pay.hostedTest)
   throw Error("Incorrect sandbox / production database.");
@@ -268,19 +288,19 @@ for (const room of s.rooms)
     ? 1
     : games[room.game]?.find((m) => m[0] === room.mode)?.[2] || 1;
 Work.sync(s, id);
-function purge() {
-  if (Arena.prune(s)) write.run(JSON.stringify(s));
+async function purge() {
+  if (Arena.prune(s)) await write.run(JSON.stringify(s));
 }
-purge();
-setInterval(purge, 60000).unref();
+await purge();
+setInterval(() => exclusive(purge).catch(storageFault), 60000).unref();
 for (const u of s.users)
   if (u.role === "creator" && u.sample && u.key) Finance.start(s, u, id);
-write.run(JSON.stringify(s));
+await write.run(JSON.stringify(s));
 if (live && !saved) backupDay();
 if (process.argv.includes("--reset-owner")) {
   const newPass = crypto.randomBytes(16).toString("base64url");
   s.users.find((u) => u.role === "owner").key = hash(newPass);
-  write.run(JSON.stringify(s));
+  await write.run(JSON.stringify(s));
   console.log("Owner ID: owner • New password: " + newPass);
   process.exit(0);
 }
@@ -298,7 +318,7 @@ if (resetPassword || resetId) {
     ownerRecord.key = hash(resetPassword);
     s.ownerResetId = marker;
     s.logs.unshift({name: "System", time: now(), what: "Owner password recovered"});
-    write.run(JSON.stringify(s));
+    await write.run(JSON.stringify(s));
     console.log("Owner password recovery completed. Remove OWNER_RESET_PASSWORD and OWNER_RESET_ID after signing in.");
   }
 }
@@ -527,11 +547,12 @@ function snapshot(u, scope) {
             )
         : [],
     supportFunds: u?.funds || 0,
-    release: "5.3.0",
+    release: "5.4.0",
     paymentDiagnostic: u?.role === "owner" ? (Pay.issue() || (Pay.production ? "Production credentials configured. Verify with a real approved transaction." : "Staging · test only")) : undefined,
     system: own
       ? {
           path: dbPath,
+          storage: mode,
           protectedDB,
           gateway:
             Pay.issue() ||
@@ -1363,6 +1384,7 @@ const server = http.createServer(async (req, res) => {
       raw += chunk;
       check(raw.length < 2250000, "Attachment too large");
     }
+    return await exclusive(async () => {
     let b = JSON.parse(raw),
       session = req.headers.cookie?.match(/(?:^|; )ap=([a-f0-9]+)/)?.[1],
       t = sessions.get(session);
@@ -1401,7 +1423,13 @@ const server = http.createServer(async (req, res) => {
       );
       const file = dir + "/backup.sqlite";
       try {
-        db.exec("VACUUM INTO '" + file.replaceAll("'", "''") + "'");
+        if (postgres) {
+          const copy = new DatabaseSync(file);
+          try {
+            copy.exec("CREATE TABLE arena(id INTEGER PRIMARY KEY,data TEXT)");
+            copy.prepare("INSERT INTO arena VALUES(1,?)").run(JSON.stringify(s));
+          } finally { copy.close(); }
+        } else db.exec("VACUUM INTO '" + file.replaceAll("'", "''") + "'");
         res.writeHead(200, {
           "Cache-Control": "no-store",
           "Content-Type": "application/octet-stream",
@@ -1416,11 +1444,11 @@ const server = http.createServer(async (req, res) => {
       check(u && ["creator", "member"].includes(u.role));
       if (b.action === "sendCode") {
         const mail = Mail.prepare(u);
-        save();
+        await save();
         await Mail.send(mail);
       } else {
         const valid = Mail.confirm(u, b.code);
-        save();
+        await save();
         check(
           valid,
           "Invalid or expired code. Request another after one minute.",
@@ -1471,7 +1499,7 @@ const server = http.createServer(async (req, res) => {
       const checkout = await Pay.start(o, root);
       checkUser();
       (s.orders ??= []).unshift(o);
-      save();
+      await save();
       return json({ checkout });
     }
     let verified, tx;
@@ -1513,7 +1541,7 @@ const server = http.createServer(async (req, res) => {
               verified.amount +
               " added to support balance",
           });
-          save();
+          await save();
         } catch (err) {
           s = JSON.parse(previous);
           throw err;
@@ -1556,7 +1584,7 @@ const server = http.createServer(async (req, res) => {
       const checkout = await Pay.start(o, root);
       checkUser();
       (s.orders ??= []).unshift(o);
-      save();
+      await save();
       return json({ checkout });
     }
     if (["tip", "membership"].includes(b.action) && b.payWith === "Paytm" && !verified) {
@@ -1586,7 +1614,7 @@ const server = http.createServer(async (req, res) => {
             ),
           );
         }
-        write.run(JSON.stringify(s));
+        await write.run(JSON.stringify(s));
       } catch (e) {
         s = JSON.parse(before);
         if (verified) {
@@ -1599,13 +1627,14 @@ const server = http.createServer(async (req, res) => {
             time: now(),
             message: "Paytm payment needs review · " + failed.id,
           });
-          save();
+          await save();
         }
         throw e;
       }
     }
     res.setHeader("Content-Type", "application/json");
     res.end(JSON.stringify(snapshot(u, scope)));
+    });
   } catch (e) {
     res.writeHead(400, { "Content-Type": "application/json" });
     res.end(JSON.stringify({ error: e.message }));
@@ -1646,12 +1675,13 @@ server.once("listening", () => {
     () => write.run(JSON.stringify(s)),
   );
   const run = () =>
-    notifyStreaks().catch(() =>
+    exclusive(notifyStreaks).catch(() =>
       console.warn("Unable to process streak reminders"),
     );
   run();
   setInterval(run, 60000).unref();
   console.log("\nArenaPass is running!");
+  console.log("Account storage: " + dbPath + " · " + (saved ? "existing accounts loaded" : "new database initialized") + " · " + s.users.length + " accounts");
   console.log("User dashboard:    " + root + "/app");
   console.log("Creator dashboard: " + root + "/creator");
   console.log("Staff dashboard:   " + root + "/staff");
@@ -1672,3 +1702,6 @@ server.once("listening", () => {
   }
 });
 server.listen(port, live ? "0.0.0.0" : "127.0.0.1");
+
+}
+main().catch(error => { console.error(error.message); process.exit(1); });

@@ -4,8 +4,12 @@ const endpoint = production
   ? "https://secure.paytmpayments.com"
   : "https://securestage.paytmpayments.com";
 const gateway = endpoint + "/theia/api/v1/";
+// Paytm documents a separate staging host for the v3 status API.
+const statusEndpoint = production ? endpoint : "https://securegw-stage.paytmpayments.in";
 const hostedTest = env.ARENA_LIVE === "1" && env.ARENA_SANDBOX === "1";
+const publicTest = hostedTest && env.ARENA_PUBLIC_TEST === "1";
 function issue() {
+  if (publicTest) return "Public beta · checkout paused (test data only)";
   if (!["staging", "production"].includes(env.PAYTM_MODE))
     return "Checkout off · set PAYTM_MODE";
   if (hostedTest && production) return "Production is blocked on a test server";
@@ -75,21 +79,35 @@ async function request(
   if (!key || !body.mid)
     throw Error("Set Paytm test credentials on the server");
   const signature = await checksum.generateSignature(JSON.stringify(body), key);
-  const response = await transport(url, {
+  const step = url.includes("initiateTransaction") ? "initiate" : "status";
+  const failure = (reason, resultCode = "") => {
+    // A code from an unsigned response is a diagnostic only, never proof of payment.
+    const code = /^\d{1,10}$/.test(String(resultCode)) ? " · reported code " + resultCode : "";
+    const message = "Paytm " + step + " · " + reason + code;
+    console.warn("[Paytm] " + env.PAYTM_MODE + " · " + message);
+    return Error(message + ". No balance credited.");
+  };
+  let response;
+  try {
+    response = await transport(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ body, head: { signature } }),
     signal: AbortSignal.timeout(12000),
-  });
-  if (!response.ok)
-    throw Error("Paytm unavailable · HTTP " + response.status + "");
-  const d = await response.json();
-  if (
-    !d.head?.signature ||
-    !d.body ||
-    !checksum.verifySignature(JSON.stringify(d.body), key, d.head.signature)
-  )
-    throw Error("Unverified Paytm response");
+    redirect: "error",
+    });
+  } catch { throw failure("connection failed or timed out"); }
+  if (!response.ok) throw failure("HTTP " + Number(response.status));
+  let d;
+  try { d = await response.json(); } catch { throw failure("invalid JSON response"); }
+  if (!d?.body || typeof d.body !== "object" || Array.isArray(d.body))
+    throw failure("missing response body");
+  const code = d.body.resultInfo?.resultCode;
+  if (typeof d.head?.signature !== "string" || !d.head.signature)
+    throw failure("response signature missing", code);
+  let valid = false;
+  try { valid = (await checksum.verifySignature(JSON.stringify(d.body), key, d.head.signature)) === true; } catch {}
+  if (!valid) throw failure("response signature invalid", code);
   return d.body;
 }
 async function start(o, root, send = request) {
@@ -119,7 +137,7 @@ async function start(o, root, send = request) {
 }
 async function verify(o, send = request) {
   const mid = process.env.PAYTM_MID;
-  const d = await send(endpoint + "/v3/order/status", { mid, orderId: o.id });
+  const d = await send(statusEndpoint + "/v3/order/status", { mid, orderId: o.id });
   if (d.resultInfo?.resultStatus !== "TXN_SUCCESS")
     throw Error("Payment has not been confirmed. Check the order again later.");
   if (
@@ -137,6 +155,7 @@ async function verify(o, send = request) {
 module.exports = {
   issue,
   hostedTest,
+  publicTest,
   production,
   enabled,
   payable,
