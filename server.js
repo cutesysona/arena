@@ -50,8 +50,10 @@ if (process.env.RENDER === "true" && !live)
   throw Error(
     "Render needs ARENA_LIVE=1 and persistent storage. Follow UPDATE.md",
   );
+if (process.env.ARENA_PUBLIC_TEST === "1" && (!Pay.hostedTest || process.env.PAYTM_MODE !== "off"))
+  throw Error("Public beta needs ARENA_LIVE=1, ARENA_SANDBOX=1 and PAYTM_MODE=off");
 if (
-  Pay.hostedTest &&
+  Pay.hostedTest && !Pay.publicTest &&
   (process.env.PAYTM_MODE !== "staging" ||
     (process.env.PILOT_PASSWORD || "").length < 16)
 )
@@ -361,12 +363,15 @@ function snapshot(u, scope) {
   const rooms = s.rooms.map((r) => {
     const manager = own || (creator && r.host === u.id),
       reg = r.players.find((x) => x.user === u?.id);
-    const { players, secret, report, ...info } = r;
+    const { players, secret, report, roomId, roomPassword, roomReleasedAt, ...info } = r;
+    const active = ["Open", "Live"].includes(r.status) && !r.announcementOnly;
     const unlocked =
       reg &&
       !reg.dq &&
-      now() >= r.date - 300000 &&
-      ["Open", "Live"].includes(r.status);
+      active &&
+      (r.roomAccessVersion === 2
+        ? !!(roomReleasedAt && roomId && roomPassword)
+        : now() >= r.date - 300000);
     const needsProof = !!(
       reg &&
       !reg.dq &&
@@ -384,7 +389,7 @@ function snapshot(u, scope) {
         room: r.id,
         time: r.finished + (now() >= r.finished + 900000 ? 900000 : 0),
       });
-    if (unlocked && secret)
+    if (unlocked && secret && r.roomAccessVersion !== 2)
       alerts.push({
         message: r.title + " · Room access ready • Slot " + reg.slot,
         time: r.date - 300000,
@@ -401,7 +406,11 @@ function snapshot(u, scope) {
           : null,
       report: manager || worker ? report : undefined,
       slots: players.map((p) => p.slot),
-      secret: manager || unlocked ? secret : null,
+      secret: (manager || unlocked) && r.roomAccessVersion !== 2 ? secret : null,
+      roomId: r.roomAccessVersion === 2 && (manager || unlocked) ? roomId || "" : null,
+      roomPassword: r.roomAccessVersion === 2 && (manager || unlocked) ? roomPassword || "" : null,
+      roomReleased: !!(active && roomReleasedAt && roomId && roomPassword),
+      roomReleaseVersion: (manager || unlocked) ? roomReleasedAt || 0 : 0,
       count: r.base + players.length * r.size,
       teams:
         manager || worker || reg
@@ -518,7 +527,7 @@ function snapshot(u, scope) {
             )
         : [],
     supportFunds: u?.funds || 0,
-    release: "5.1.0",
+    release: "5.3.0",
     paymentDiagnostic: u?.role === "owner" ? (Pay.issue() || (Pay.production ? "Production credentials configured. Verify with a real approved transaction." : "Staging · test only")) : undefined,
     system: own
       ? {
@@ -532,6 +541,7 @@ function snapshot(u, scope) {
           live,
         }
       : undefined,
+    publicTest: Pay.publicTest,
     tournamentTest: stagingRooms,
     drafts:
       own || creator
@@ -970,8 +980,10 @@ function act(b, u, session, res, state = currentState(), checkedPayment = false)
       mode = str("mode"),
       m = games[game]?.find((x) => x[0] === mode);
     check(m, "Choose a format");
-    const cap = num("cap", 2, m[1]),
-      date = Date.parse(str("date"));
+    const cap = num("cap", 2, m[1]);
+    const startIn = b.startIn === undefined ? null : Number(b.startIn);
+    if (startIn !== null) check([5,10,20,30,60,120,180,240,300].includes(startIn), "Choose a start time between 5 minutes and 5 hours");
+    const date = startIn === null ? Date.parse(str("date")) : now() + startIn * 60000;
     check(
       cap % m[2] === 0 && cap >= m[2] * 2 && date > now() - 60000,
       "Check team sizes and start time",
@@ -998,7 +1010,9 @@ function act(b, u, session, res, state = currentState(), checkedPayment = false)
       date,
       fee: num("fee", 0, 10000),
       rules: str("rules", 800),
-      secret: str("secret", 120, true),
+      // Old API clients can still create a legacy event; new events use private split credentials.
+      ...(startIn === null && b.secret ? {secret: str("secret",120,true)} :
+        {roomAccessVersion:2, roomId:"", roomPassword:"", roomReleasedAt:0}),
       base: 0,
       players: [],
       status: "Open",
@@ -1238,14 +1252,14 @@ const server = http.createServer(async (req, res) => {
     if (path === "/healthz" && req.method === "GET") return res.end("ok");
     if (
       live &&
-      process.env.PILOT_PASSWORD &&
+      !Pay.publicTest && process.env.PILOT_PASSWORD &&
       path === "/" &&
       req.method === "GET"
     )
       return Ads.serve("/play-guide", res);
     if (
       live &&
-      process.env.PILOT_PASSWORD &&
+      !Pay.publicTest && process.env.PILOT_PASSWORD &&
       !["/play-guide", "/style.css", "/ads.txt", "/paytm-return"].includes(path)
     ) {
       const expected = Buffer.from(

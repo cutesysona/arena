@@ -1,4 +1,26 @@
-# ArenaPass 5.1.0 — Nightfall update
+# ArenaPass 5.3.0 — Nightfall update
+
+## NEW: Public beta or private Paytm test (choose one)
+
+This release fixes the documented staging status API URL and adds precise, secret-free diagnostics for Paytm checkout and status responses. It does not bypass response signature checks, and does not claim your merchant credentials are valid. A missing or invalid signature never credits a balance. Actual Paytm responses must be tested with your own regenerated test credentials.
+
+**Public beta without the browser username/password popup:** set these together on the test service:
+- ARENA_LIVE=1
+- ARENA_SANDBOX=1
+- ARENA_PUBLIC_TEST=1
+- ARENA_TEST_FIXTURES=0
+- PAYTM_MODE=off
+
+Keep the same ARENA_URL, OWNER_PASSWORD and existing ARENA_DATA_DIR. The public-beta switch ignores PILOT_PASSWORD, so users get the normal ArenaPass page and can register/sign in. The existing normal owner login is not removed. Checkout is disabled, and the UI marks the site as a beta with test-only balances. The sandbox database stays at ARENA_DATA_DIR/sandbox/arena.sqlite. Never promote it to the real customer database.
+
+**Private Paytm staging testing:** on a separate service and separate DB (or while briefly switching an isolated test-only service back to private), set ARENA_PUBLIC_TEST=0, ARENA_LIVE=1, ARENA_SANDBOX=1, ARENA_TEST_FIXTURES=0, PAYTM_MODE=staging, PAYTM_WEBSITE=WEBSTAGING, and a private 16+ character PILOT_PASSWORD, matching regenerated Test MID and Test merchant key. Set the service's own HTTPS ARENA_URL. Username preview and PILOT_PASSWORD unlock the browser prompt. Then sign in as a different test member. Enter ₹1 and click Continue to Paytm. After the test checkout, click Payment status and check the order. Credits in staging are simulated, never cash or withdrawable. No real payment details should be used.
+
+If it still fails, open Render > Logs and find the new [Paytm] message. A missing/invalid signature is not a confirmed transaction; any reported code is an untrusted diagnostic. Code 2005 suggests a checksum/key mismatch; check the pair belongs to Test API Details, no extra spaces, and regenerate any exposed key. A connection error indicates the gateway was unreachable, not that a payment was approved. Do not retry an order that might have been charged until checking its status. Send only the redacted error line; never share secrets.
+
+Correct documented staging status endpoint: https://securegw-stage.paytmpayments.in/v3/order/status.
+Paytm reference: https://www.paytmpayments.com/docs/api/v3/transaction-status-api
+
+The full automated test suite including mocked successful and invalid-signature Paytm requests, public beta access, denied unauthenticated admin API, denied topup, and isolated sandbox DB passed locally. A real Paytm gateway call and Render deployment were not performed.
 
 ## 1. Backup BEFORE you update or change environment variables
 
@@ -26,7 +48,7 @@ Clone it into a NEW local directory:
 
     git clone https://github.com/cutesysona/arena.git
 
-Open a terminal in the extracted 5.0 folder, then run:
+Open a terminal in the extracted 5.3 folder, then run:
 
     powershell -ExecutionPolicy Bypass -File .\Prepare-GitHub.ps1
 
@@ -35,8 +57,8 @@ Enter the full path of the cloned arena folder when asked. The script copies com
 In the cloned repo, run:
 
     git status
-    git commit -m "ArenaPass 5.1 Booking"
-    git push -u origin arenapass-v5-1
+    git commit -m "ArenaPass 5.3 Public Beta and Paytm"
+    git push -u origin arenapass-v5-3
 
 On GitHub, review the pull request into your attached deployment branch and merge when your data is backed up. Confirm hosting's selected branch and Root Directory. For an in-use repo, leave these settings consistent with the actual layout. If the Dockerfile is at the repository root, build context must include that root.
 
@@ -46,6 +68,8 @@ You must see these paths on the SAME commit:
 - package.json, package-lock.json, .dockerignore
 - lib/paytm.js, lib/verify-release.js, lib/release.json
 - public/index.html, public/style.css, public/plus.js, public/media/
+
+The included .gitattributes prevents Git line-ending conversion of release files. Run node lib/verify-release.js --staged after git add; this additionally verifies the Git index bytes.
 
 The manifest checks the expected file bytes, including the server and UI bundles. A mixed or flattened upload fails the build instead of silently serving inconsistent code. Do not edit files in GitHub individually after this verification.
 
@@ -69,7 +93,7 @@ Start Command: npm start. Health check path: /healthz.
 
 Keep the existing Google, YouTube and Resend settings. A fresh empty site requires the existing-DB guard to be off only for first intentional initialization. The public website must not have a staging access password; remove PILOT_PASSWORD only if you are intentionally opening the production site after testing. Use one running instance. Never switch a sandbox DB into production.
 
-After data and settings are safe, deploy the reviewed commit. Check logs for "ArenaPass 5.1.0 • complete release verified." Open /healthz and /admin. The new default theme resets the previous light preference once. Check v5.1.0 in footer/sign-in screen. Compare member and creator counts and orders with your backup.
+After data and settings are safe, deploy the reviewed commit. Check logs for "ArenaPass 5.3.0 • complete release verified." Open /healthz and /admin. The new default theme resets the previous light preference once. Check v5.3.0 in footer/sign-in screen. Compare member and creator counts and orders with your backup.
 
 ## 4. Owner login recovery (no user deletion)
 
@@ -133,3 +157,7 @@ Email verification uses the existing Resend integration and inline ArenaPass log
 ## Test results
 
 Full automated suite passed locally, including mocked production Paytm direct membership and Superchat, wrong amount and replay rejection, verified 70% creator share, public paid event listing, persistent accounts and one-time owner recovery. Browser smoke test passed for default dark mode, login, public event publication, payment status, light toggle and 390px mobile layout. No live merchant call, actual payout or deployment was performed.
+
+## 7. Room release workflow (5.2)
+
+Create tournament: select the start delay (5/10/20/30 minutes or 1–5 hours). No room ID or password is required when creating. In My rooms / Tournaments, click Manage, enter both independently, and Save room details. Publish room details & notify players when ready. Registered captains receive an in-app notification, can copy each value separately, and can join their assigned game slot. An unregistered viewer cannot receive the credentials. Editing hides the new credentials until re-published. A copyable tournament invite link contains no credentials; share it to fill available free/test slots. Existing combined keys remain supported until the host saves separate fields. Paid announcements remain booking-disabled in production.

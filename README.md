@@ -1,6 +1,6 @@
 > **Current deployment and recovery instructions: [UPDATE.md](UPDATE.md).** Use the 5.0 release manifest, the review-branch script, and existing persistent storage. New paid event listings are public; production tournament-entry fee collection is not enabled.
 
-# ArenaPass 5.1.0 · Nightfall
+# ArenaPass 5.3.0 · Nightfall
 
 Read UPDATE.md before deploying. Paytm is optional and off by default.
 
@@ -36,7 +36,7 @@ Test separate roles in separate browser profiles so the sign-in cookie does not 
 5. Use Home → Share video for community posts. Follow a channel to prioritise its videos. The owner publishes official links under /admin → Arena videos. Channel & links manages the channel ID and WhatsApp links. History lists up to 100 videos opened here within 30 days. A Seen label indicates an open, not playback completion.
 6. Open YouTube → Shorts. Swipe the strip below the player, use the arrow buttons, mouse wheel outside the iframe or keyboard arrows. YouTube controls gestures inside its iframe. Short-duration searches can include horizontal videos. Shared clips can be marked Shorts explicitly. Microphone search depends on browser support and permission.
 7. Promotions accepts one video per request. The owner approves or rejects placement under Promotions. No charge or receipt confirmation is made. A sponsored card appears on Home and playback starts on Watch. The ₹500 plan targets 5,000 distinct signed-in ArenaPass opens over four days. The tracker shows unique reach and opens. Campaigns behind schedule have priority. Placement ends at the target or deadline. Traffic determines delivery. The 90% checkpoint is 4,500 opens. Anonymous viewers and the campaign owner do not count. These are internal counters and do not guarantee YouTube views.
-8. During free booking read the guide, pick one team slot and enter every teammate's name and UID. The captain gets room access five minutes before start. For existing paid registrations, open Past tournaments → Upload screenshot within 30 minutes of completion. Submit the rank, kills and image once. Missing proof triggers a bell reminder at closing and an update after 15 minutes. Free events retain host-only winner proof and full-room rules.
+8. During free booking read the guide, pick one team slot and enter every teammate's name and UID. The host saves the room ID and password separately, then publishes them to registered captains. Legacy events retain their five-minute unlock until updated. For existing paid registrations, open Past tournaments → Upload screenshot within 30 minutes of completion. Submit the rank, kills and image once. Missing proof triggers a bell reminder at closing and an update after 15 minutes. Free events retain host-only winner proof and full-room rules.
 9. Run npm test to exercise paid evidence and settlement logic in isolated temporary databases. Tests include mocked services and no real transfers.
 
 ## Balance review

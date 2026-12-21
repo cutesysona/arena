@@ -85,6 +85,37 @@ const price = (r) =>
 const actionBtn = (title, action, r, p = "", cls = "btn") =>
   btn(title, "operate", [action, r.id, p].join(":"), cls);
 let draft = {};
+function roomAccessContent(r) {
+  if (!r.registration || r.registration.dq || closed(r)) return hint("Room access is no longer available.");
+  if (r.roomId && r.roomPassword)
+    return '<div class="roomAccessCard"><h3>Room access ready</h3>' +
+      line("Room ID", '<strong class="roomValue">'+E(r.roomId)+'</strong>',btn("Copy ID","copyRoomId",r.id,"btn soft")) +
+      line("Room password", '<strong class="roomValue">'+E(r.roomPassword)+'</strong>',btn("Copy password","copyRoomPassword",r.id,"btn soft")) +
+      hint("Open the game, enter these details and join your assigned slot.")+'</div>';
+  if (r.secret) return line("Legacy room ID & password", '<strong>'+E(r.secret)+'</strong>');
+  return hint(r.roomAccessVersion===2 ? "Waiting for the host to publish the room details. You will receive a notification." :
+    Date.now()<r.date-300000 ? "Legacy room unlocks "+date(r.date-300000) : "Waiting for the host");
+}
+function manageRoomAccess(r) {
+  const legacy = r.roomAccessVersion!==2 && r.secret;
+  const parts = legacy && r.secret.split(/\s+pass(?:word)?\s*[:=]?\s*|\s+\/\s+/i);
+  const rid = r.roomId || (parts?.length===2?parts[0]:"") || "";
+  const pwd = r.roomPassword || (parts?.length===2?parts[1]:"") || "";
+  const state = r.roomReleased?"Published to registered players":r.roomId&&r.roomPassword?"Saved privately":"Not set";
+  return '<section class="roomAccessCard"><div class="between"><h3>Room access</h3>'+tag(state)+'</div>'+
+    (legacy?hint("This older event used a combined field. Save the separate values to upgrade it."):"")+
+    form("saveRoomAccess",
+      field("Room ID","roomId",rid,"text",'required maxlength="80" placeholder="Enter the game room ID" autocomplete="off"')+
+      field("Room password","roomPassword",pwd,"text",'required maxlength="80" placeholder="Enter the game room password" autocomplete="off"')+
+      hint("Save privately. Editing either value after publishing hides the new details until you publish again."),
+      "Save room details",r.id)+
+    (r.announcementOnly?hint("Room access cannot be published for an announcement-only event."):
+      r.roomReleased?hint("Registered players can now see and copy both values."):
+      r.roomId&&r.roomPassword?form("releaseRoomAccess",hint("Notify all registered, eligible team captains. Future bookings can see the details immediately."),"Publish room details & notify players",r.id):
+      hint("Save both fields to enable publishing."))+
+    (!r.announcementOnly&&r.status==="Open"&&r.date>Date.now()&&r.count<r.cap?btn("Copy tournament invite link","inviteRoom",r.id,"btn full"):"")+
+    '</section>';
+}
 function roomDialog(r, manage = false) {
   if (!r) return toast("Room unavailable");
   const p = r.registration,
@@ -122,7 +153,7 @@ function roomDialog(r, manage = false) {
       r.cap / t,
     ) +
     rosterList(r) +
-    line(E(person(r.host).name), E(r.rules)) +
+    line("Hosted by · "+E(person(r.host).name), E(r.rules)) +
     hint(
       "Mobile only · No PC or emulator. The host checks game IDs and fair play.",
     );
@@ -146,10 +177,9 @@ function roomDialog(r, manage = false) {
     );
   if (manager || reviewer) {
     if (manager && !ended)
-      html += form(
+      html += manageRoomAccess(r) + form(
         "manage",
-        field("Room ID & password", "secret", r.secret, "text", "") +
-          sel(
+        sel(
             "Status",
             "status",
             r.status === "Live"
@@ -319,16 +349,7 @@ function roomDialog(r, manage = false) {
         hint(
           "Note your slot number. Joining a different slot may result in removal or spectator mode.",
         ) +
-        line(
-          "Room ID & password",
-          '<strong id="roomKey">' +
-            (r.secret
-              ? E(r.secret)
-              : Date.now() < r.date - 300000
-                ? "Unlocks " + date(r.date - 300000)
-                : "Waiting for the host") +
-            "</strong>",
-        );
+        '<div id="playerRoomAccess">'+roomAccessContent(r)+'</div>';
     else if (past && r.fee)
       html +=
         line(
@@ -1261,8 +1282,8 @@ async function extraClick(a, k, target) {
 function roomAlert() {
   if (!me || modal.open || view !== "public") return;
   for (const r of data.rooms) {
-    const key = "room-" + me.id + r.id + r.date;
-    if (r.joined && r.secret && !closed(r) && !sessionStorage.getItem(key)) {
+    const key = "room-" + me.id + r.id + (r.roomReleaseVersion || r.date);
+    if (r.joined && !r.registration?.dq && (r.secret || (r.roomId && r.roomPassword)) && !closed(r) && !sessionStorage.getItem(key)) {
       sessionStorage.setItem(key, "1");
       return roomDialog(r);
     }

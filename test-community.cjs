@@ -177,6 +177,44 @@ async function main() {
   await app("m", "join", {id: announced.id, slot: 1, uid: "123", gameId: "Player", mobile: "on", method: "Wallet"}, 400);
   await call("o", "admin", "manage", {id: announced.id, status:"Live", secret:""});
   assert.equal((await app("m", "state")).rooms.find(r=>r.id===announced.id).status, "Live");
+  // Manual split room credentials are independent from match status and never public.
+  const free = {...draft, title:"Manual room", entry:"Free", fee:0, startIn:20};
+  delete free.date;
+  await call("o","admin","create",{...free,startIn:301},400);
+  const made=(await call("o","admin","create",free)).rooms.find(r=>r.title===free.title);
+  assert(made.date>Date.now()+19*60000 && made.date<=Date.now()+20*60000+2000);
+  assert.equal(made.roomAccessVersion,2);
+  const rid=made.id, roomState=async(who)=>(await app(who,"state")).rooms.find(r=>r.id===rid);
+  const creds={id:rid,roomId:"LOCAL-ROOM-52",roomPassword:"TEST-PW-52"};
+  await call("o","admin","releaseRoomAccess",{id:rid},400);
+  await app("m","saveRoomAccess",creds,403);
+  await call("o","admin","saveRoomAccess",creds);
+  assert.equal((await roomState("m")).roomId,null);
+  await app("m","join",{id:rid,slot:1,uid:"112233",gameId:"Test player",mobile:"on",method:"Free"});
+  assert.equal((await roomState("m")).roomPassword,null);
+  await call("o","admin","releaseRoomAccess",{id:rid});
+  assert.equal((await roomState("m")).roomId,creds.roomId);
+  assert.equal((await roomState("m")).roomPassword,creds.roomPassword);
+  assert.equal((await roomState("guest")).roomPassword,null);
+  assert.equal((await roomState("anon")).roomId,null);
+  const ns=(await app("m","state")).notices.filter(n=>n.room===rid && n.message.includes("ready!"));
+  assert.equal(ns.length,1);
+  assert(!JSON.stringify(ns).includes(creds.roomPassword));
+  await call("o","admin","releaseRoomAccess",{id:rid},400);
+  await app("mod","join",{id:rid,slot:2,uid:"445566",gameId:"Late player",mobile:"on",method:"Free"});
+  assert.equal((await roomState("mod")).roomPassword,creds.roomPassword);
+  await call("o","admin","manage",{id:rid,status:"Open"});
+  assert.equal((await roomState("m")).roomPassword,creds.roomPassword);
+  await call("o","admin","saveRoomAccess",{...creds,roomPassword:"CHANGED-52"});
+  assert.equal((await roomState("m")).roomPassword,null);
+  await call("o","admin","releaseRoomAccess",{id:rid});
+  assert.equal((await roomState("m")).roomPassword,"CHANGED-52");
+  await call("o","admin","manage",{id:rid,status:"Completed"});
+  assert.equal((await roomState("m")).roomPassword,null);
+  await call("o","admin","saveRoomAccess",creds,400);
+  await call("o","admin","saveRoomAccess",{...creds,id:announced.id});
+  await call("o","admin","releaseRoomAccess",{id:announced.id},400);
+  console.log("PASS quick schedule, separate credentials, manual release, notification, edit, late booking, private access and paid guard");
   for (const name of ["agent", "other"]) {
     const creds = {
       name,

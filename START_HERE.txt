@@ -1,4 +1,4 @@
-ARENAPASS 5.1.0 — NIGHTFALL
+ARENAPASS 5.3.0 — NIGHTFALL
 Read UPDATE.md first. Do NOT upload individual JavaScript files.
 
 1. Backup current users, creators, orders, and settings before restarting hosting.
@@ -13,7 +13,7 @@ Read UPDATE.md first. Do NOT upload individual JavaScript files.
    It validates the release and runs tests; it stages changes, does NOT deploy.
 5. Existing hosting: keep its same persistent volume and database.
    Check UPDATE.md for the exact owner recovery and payment setup.
-6. Default theme: dark Nightfall; optional light toggle. Check v5.1.0 in footer
+6. Default theme: dark Nightfall; optional light toggle. Check v5.3.0 in footer
    or under Owner sign in to know which code is served.
 7. Paytm: configure credentials privately; use a separate staging service for tests.
    Real checkout support includes membership, Superchat, and support balance only
@@ -22,3 +22,5 @@ Read UPDATE.md first. Do NOT upload individual JavaScript files.
    Real fee-funded prize bookings remain unavailable; no money is taken.
    Use the isolated staging service for full paid-booking tests.
 9. Do not commit passwords, merchant keys, .env files, or databases.
+
+NEW 5.3: read UPDATE.md first. For public beta with no browser prompt, use ARENA_PUBLIC_TEST=1, ARENA_SANDBOX=1, ARENA_LIVE=1, PAYTM_MODE=off on the test service. Private Paytm staging requires ARENA_PUBLIC_TEST=0, PAYTM_MODE=staging and the preview gate. Back up first.

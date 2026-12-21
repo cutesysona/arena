@@ -119,7 +119,9 @@ function supportUI() {
               ) +
               btn("Payment status", "showOrders")
             : hint(
-                data.paytm
+                data.publicTest
+                  ? "Public beta: Paytm checkout is disabled. No real money can be added."
+                  : data.paytm
                   ? "Use a player or creator account to add funds."
                   : (me.role === "owner" && data.paymentDiagnostic ? E(data.paymentDiagnostic) : "Checkout is currently unavailable. No payment was taken."),
               )) +

@@ -2432,3 +2432,6 @@ html[data-mode="dark"] body {
 .apBooking .btn:disabled { cursor:not-allowed; opacity:.52; box-shadow:none; }
 .cost > div { min-width:0; overflow-wrap:anywhere; }
 .cost > div:last-child strong { font-size:clamp(15px,2.8vw,21px); }
+
+/* Room control and independent copy fields */
+.roomAccessCard{display:grid;gap:12px;border:1px solid var(--line,#7264a855);border-radius:16px;padding:16px;margin:14px 0;background:linear-gradient(135deg,rgba(111,70,245,.12),transparent 70%)}.roomAccessCard h3{margin:0}.roomAccessCard .line{min-width:0;gap:12px}.roomAccessCard .line>div{min-width:0}.roomValue{font-size:1.1rem;overflow-wrap:anywhere;letter-spacing:.04em}.roomAccessCard .btn{white-space:normal}.roomAccessCard .between{flex-wrap:wrap}

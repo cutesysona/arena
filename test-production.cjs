@@ -50,7 +50,7 @@ async function run(){
  let api=await boot();
  await api("o","app","login",{email:"owner",password:oldPassword});
  let state=await api("o","admin","state");
- assert.equal(state.release,"5.1.0");
+ assert.equal(state.release,"5.3.0");
  assert.equal(state.paytm,"production");
  const profile={email:"member@example.test",name:"Saved member",password:"MemberTestPass50",confirm:"MemberTestPass50",mobile:"9000000000"};
  const m=await api("m","app","register",profile);
