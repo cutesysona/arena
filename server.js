@@ -56,7 +56,8 @@ const publicTest = hostedTest && process.env.ARENA_PUBLIC_TEST === "1";
 if (process.env.ARENA_PUBLIC_TEST === "1" && !hostedTest)
   throw Error("Public beta needs ARENA_LIVE=1 and ARENA_SANDBOX=1");
 // This release never opens an external gateway, even with old Paytm credentials.
-const manualPayments = hostedTest || (!live && process.env.ARENA_MANUAL_TEST === "1");
+const Free=require("./lib/free"), Feed=require("./lib/feed");
+const manualPayments = !Free.enabled && (hostedTest || (!live && process.env.ARENA_MANUAL_TEST === "1"));
 if (hostedTest && !publicTest && (process.env.PILOT_PASSWORD || "").length < 16)
   throw Error("Private sandbox needs a PILOT_PASSWORD (16+ characters)");
 const mode = process.env.ARENA_STORAGE || (process.env.DATABASE_URL ? "postgres" : "sqlite");
@@ -378,7 +379,7 @@ function snapshot(u, scope) {
       message: "Your streak is at risk",
       streak: true,
     });
-  const rooms = s.rooms.map((r) => {
+  const rooms = s.rooms.filter(r=>!Free.enabled||!r.fee).map((r) => {
     const manager = own || (creator && r.host === u.id),
       reg = r.players.find((x) => x.user === u?.id);
     const { players, secret, report, prizeReviewer, roomId, roomPassword, roomReleasedAt, ...info } = r;
@@ -457,6 +458,8 @@ function snapshot(u, scope) {
     mailEnabled: Mail.ready(),
     stage: false,
     paytm: null,
+    freeLaunch:Free.enabled, community:Free.stats(s,online), channelFeed:Feed.channel(),
+    adReport:own?Feed.report():undefined,
     manualPayments,
     testFunds: manualPayments && u ? Manual.balance(s, u.id) : 0,
     testRequests: s.testFunding.requests.filter(x => own || x.user === u?.id),
@@ -474,7 +477,7 @@ function snapshot(u, scope) {
         ? s.tasks.filter((x) => x.worker === u.id)
         : [],
     posts: s.posts || [],
-    ads: (s.ads || [])
+    ads: (Free.enabled?[]:s.ads || [])
       .filter(
         (x) =>
           own ||
@@ -503,7 +506,7 @@ function snapshot(u, scope) {
     referrals: u
       ? s.users
           .filter((x) => x.ref === u.id)
-          .map((x) => ({ name: x.name, days: x.days?.length || 0 }))
+          .map((x) => ({ name: x.name, days: new Set(x.days).size, matches:Free.matches(s,x), credited:s.finance.points.some(p=>p.user===u.id&&p.key==="ref:"+x.id) }))
       : [],
     today: new Date(now() + 19800000).toISOString().slice(0, 10),
     me: u ? safe(u) : null,
@@ -552,7 +555,7 @@ function snapshot(u, scope) {
         : [],
     supportFunds: manualPayments && u ? Manual.balance(s, u.id) : 0,
     archivedSupportFunds: u?.funds || 0,
-    release: "6.0.0",
+    release: "6.1.0",
     system: own
       ? {
           path: dbPath,
@@ -565,7 +568,7 @@ function snapshot(u, scope) {
     publicTest: publicTest,
     tournamentTest: stagingRooms,
     drafts:
-      own || creator
+      !Free.enabled && (own || creator)
         ? (s.drafts || []).filter((d) => own || d.host === u.id)
         : [],
     deposits: (s.deposits || []).filter((d) => own || d.user === u?.id),
@@ -882,7 +885,7 @@ function act(b, u, session, res, state = currentState()) {
     check(!u.days.includes(today), "Already checked in today");
     u.days.push(today);
     const stats = Arena.stats(s, u);
-    if (creator)
+    if (creator && !Free.enabled)
       for (const [days, reward] of [
         [15, 10],
         [30, 50],
@@ -967,7 +970,7 @@ function act(b, u, session, res, state = currentState()) {
     check(
       !creator ||
         !s.rooms.some(
-          (r) => r.host === u.id && ["Open", "Live"].includes(r.status),
+          (r) => (!Free.enabled||!r.fee) && r.host === u.id && ["Open", "Live"].includes(r.status),
         ),
       "Close your active room in My rooms before starting another.",
     );
@@ -1288,7 +1291,7 @@ const server = http.createServer(async (req, res) => {
       return res.end();
     }
     if (req.method === "GET") {
-      if(path==="/" && !/[?&](ref|verified|tournament|invite|code|error|google)=/.test(req.url)) return Ads.home(res,s);
+      if(path==="/" && !/[?&](ref|verified|tournament|invite|code|error|google)=/.test(req.url)) return Ads.home(res,s,online);
       if (Ads.serve(path, res)) return;
       if (["/admin","/owner","/staff","/creator","/app","/index.html"].includes(path))res.setHeader("X-Robots-Tag","noindex");
 
@@ -1406,6 +1409,7 @@ const server = http.createServer(async (req, res) => {
         JSON.stringify({ error: "Access denied for this workspace" }),
       );
     }
+    if(Free.enabled)Free.guard(s,b,check);
     const save = () => write.run(JSON.stringify(s));
     const json = (x) => {
       res.setHeader("Content-Type", "application/json");
@@ -1508,10 +1512,15 @@ const server = http.createServer(async (req, res) => {
       res.setHeader("Content-Type", "application/json");
       return res.end(JSON.stringify(result));
     }
-    if (b.action !== "state") {
+    if (b.action !== "state" || Free.enabled && Free.due(u)) {
       const before = JSON.stringify(s);
       try {
-        u = act(b, u, session, res, s);
+        if(b.action!=="state") u = act(b, u, session, res, s);
+        if(Free.enabled){
+          Free.visit(s,u,id);
+          if(b.action==="winner")for(const p of s.rooms.find(x=>x.id===b.id).players)if(p.played)Free.qualify(s,s.users.find(v=>v.id===p.user),id);
+          if(b.action==="checkin")Free.qualify(s,u,id);
+        }
         Finance.after(b, s, u, id);
         Work.sync(s, id, u, b);
         if (b.action === "register" && Mail.ready() && !u.googleVerified) {
