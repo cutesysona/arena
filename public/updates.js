@@ -21,15 +21,15 @@ function avatarPicker() {
 function inviteBox() {
   const url = location.origin + "/app?ref=" + me.invite;
   return panel(
-    "Invite friends",
-    '<p>Your friend can open the link to fill in the optional referral code automatically.</p><div class="invite">' +
+    "Invite friends" + explain("invite"),
+    '<p>Your friend can open the link to fill in the optional referral code automatically.</p><div class="invite">' + explain("code",true) +
       E(me.invite) +
       '</div><div class="controls">' +
-      btn("Copy code", "copyRef") +
-      btn("Copy link", "copy", "", "btn primary") +
-      '<a class="btn soft" target="_blank" rel="noopener" href="https://wa.me/?text=' +
+      paired(btn("Copy code", "copyRef"),"copy") +
+      paired(btn("Copy link", "copy", "", "btn primary"),"link") +
+      paired('<a class="btn soft" target="_blank" rel="noopener" href="https://wa.me/?text=' +
       encodeURIComponent("Join me on ArenaPass " + url) +
-      '">WhatsApp ↗</a></div>',
+      '">WhatsApp ↗</a>',"whatsapp") + '</div>', 
   );
 }
 function streakDays() {
@@ -292,24 +292,6 @@ function homeCampaign() {
     adStrip() + btn("Continue to home", "close", "", "plain"),
   );
   if (me) api("exposure", { id: ad.id }).catch(error);
-}
-function voiceSearch() {
-  const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!Speech)
-    return toast("Voice input unavailable in this browser. Type your search.");
-  const mic = new Speech();
-  mic.lang = navigator.language || "en-IN";
-  mic.onstart = () => toast("Listening…");
-  mic.onerror = () =>
-    toast("Check microphone permissions or type your search.");
-  mic.onresult = (e) => {
-    const f = $("#yt-search");
-    if (f) {
-      f.elements.q.value = e.results[0][0].transcript;
-      f.requestSubmit();
-    }
-  };
-  mic.start();
 }
 function shortView(id) {
   const ids = [

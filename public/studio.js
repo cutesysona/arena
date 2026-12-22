@@ -123,7 +123,7 @@ function roomDialog(r, manage = false) {
     t = team(r),
     past = r.status === "Completed",
     manager = manage && ["owner", "creator"].includes(view),
-    reviewer = manage && ["staff", "owner"].includes(view);
+    reviewer = manage && (["staff", "owner"].includes(view) || (view==="creator" && r.host===me?.id));
   let html =
     price(r) +
     (!manager && !reviewer && !p ? bookingPanel(r) : "") +
@@ -164,7 +164,7 @@ function roomDialog(r, manage = false) {
         money(r.fee * r.cap * 0.6365) +
         " · Winner " +
         money(r.fee * r.cap * 0.0635),
-      data.tournamentTest ? "Test estimates only; no real cash prize. Submit your screenshot within 30 minutes to test match review." : "Historical full-room estimates. Real paid bookings are unavailable.",
+      data.tournamentTest ? "Full-room estimate. Prizes use booked slots and verified kills. The booking account receives test credits after approval. Submit your result within 30 minutes. No real cash." : "Historical full-room estimates. Real paid bookings are unavailable.",
     );
   if (view === "owner" && r.fee && !r.announcementOnly)
     html += line(
@@ -265,10 +265,10 @@ function roomDialog(r, manage = false) {
         html +=
           '<div class="controls">' +
           actionBtn("Request details", "requestInfo", r, r.host) +
-          actionBtn("Verify & settle", "settle", r, "", "btn primary") +
+          actionBtn("Verify results & credit prizes", "settle", r, "", "btn primary") +
           "</div>" +
           hint(
-            "Check all eligible receipts and evidence. Review opens " +
+            "Check screenshots and receipts below. Approve when all eligible results are in, or after " +
               date(r.finished + 1800000) +
               ". Late hosts lose their fee.",
           );
@@ -321,12 +321,12 @@ function roomDialog(r, manage = false) {
                 (x.pass ? " · VIP refunded" : "") +
                 (x.dq ? " · DQ " + E(x.dq) : "") +
                 (x.proof
-                  ? "<br>Rank " +
+                  ? "<br>In-game position #" +
                     x.proof.rank +
                     " · " +
                     x.proof.kills +
                     " kills" +
-                    proofImage(x.proof.file)
+                    (x.prize ? " · Credited " + money(x.prize.paise/100) : "") + proofImage(x.proof.file)
                   : ""),
             ) +
             '<div class="controls">' +
@@ -343,6 +343,11 @@ function roomDialog(r, manage = false) {
         E(p.gameId) + " · " + E(p.uid),
         tag(p.pass ? "VIP refunded" : "Registered"),
       );
+    if (p.prize) {
+      const award=p.prize.coins ? p.prize.coins+" coins added to Rewards" :
+        p.prize.paise ? money(p.prize.paise/100)+(p.prize.manual?" added to test credits":" added to demo wallet") : "No prize earned";
+      html += '<div class="prizeCard"><strong>'+(p.place===1?"🏆 Congratulations! You won!":"Results verified")+'</strong><p>In-game position #'+p.place+' · '+award+'</p><small>'+date(p.prize.time)+'</small></div>';
+    }
     if (p.dq) html += hint("Disqualified · " + E(p.dq));
     else if (!ended)
       html +=
@@ -358,15 +363,16 @@ function roomDialog(r, manage = false) {
           tag(p.proof ? "Submitted" : "Proof required"),
         ) +
         (p.proof
-          ? hint("Your screenshot is on file.")
+          ? hint("In-game position #" + p.proof.rank + " · " + p.proof.kills + " kills · " + (r.verified ? "Review complete" : "Screenshot submitted. Waiting for verification."))
           : p.dq
             ? hint("Entry disqualified.")
             : Date.now() < r.finished + 1800000
               ? form(
                   "proof",
+                  hint("Enter the final position on your game result screen. For example, #1 means you won. This is different from your slot number or account level. Upload a screenshot showing position and kills.") +
                   grid(
                     field(
-                      t > 1 ? "Team rank" : "Rank",
+                      t > 1 ? "Team in-game position" : "In-game position",
                       "rank",
                       "",
                       "number",
@@ -540,12 +546,12 @@ function details(r, slot) {
                 field(
                   "In-game name",
                   "gameId" + (j || ""),
-                  old["gameId" + (j || "")] || "",
+                  old["gameId" + (j || "")] || "", "text", 'required placeholder="Player name" autocomplete="off"',
                 ) +
                   field(
                     "Game UID",
                     "uid" + (j || ""),
-                    old["uid" + (j || "")] || "",
+                    old["uid" + (j || "")] || "", "text", 'required placeholder="Game UID" autocomplete="off"',
                   ),
                 "two",
               ) +
@@ -558,7 +564,7 @@ function details(r, slot) {
                 "code",
                 "",
                 "text",
-                'maxlength="24"',
+                'maxlength="24" placeholder="Enter code if you have one"',
               ) +
               "<small>First paid entry only. Host selects up to 3 refunds after the room fills.</small></div>"
             : "") +
@@ -649,6 +655,7 @@ function supportPage() {
         ? btn("New message", "compose", "", "btn primary", "plus")
         : btn("Sign in", "login"),
     ) +
+    (!admin ? '<button class="btn soft" data-helper="open">Ask AI · Hindi / English</button><br><br>' : "") +
     (!admin
       ? hint(
           "Missing a prize? Include the match and slot number. Allow 24–48 hours for payment review.",
@@ -1161,7 +1168,7 @@ function newPage() {
                 roomCard(r, view !== "public") +
                 (r.needsProof
                   ? btn(
-                      "Upload screenshot · Rank & kills",
+                      "Upload screenshot · In-game position & kills",
                       "uploadResult",
                       r.id,
                       "btn primary full",
@@ -1217,7 +1224,7 @@ async function extraClick(a, k, target) {
         b.reason = prompt("Reason for disqualification");
         if (!b.reason) return;
       }
-      if (!confirm("Confirm this action?")) return;
+      if (!confirm(["settle","winner"].includes(act) ? "Confirm the winning slot and evidence? Approval credits rewards immediately and closes review." : "Confirm this action?")) return;
       await api(act, b);
       if (act === "requestInfo") {
         render();

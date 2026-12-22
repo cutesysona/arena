@@ -32,6 +32,7 @@ const icons = () => {
       el.setAttribute(
         "aria-label",
         {
+          speak: "Voice search",
           prev: "Previous tournament",
           next: "Next tournament",
           menu: "Open navigation",
@@ -169,6 +170,7 @@ function toast(s) {
   toastTimer = setTimeout(() => (e.textContent = ""), 3300);
 }
 function pop(title, body, wide = false) {
+  stopExplanation();
   stopNative();
   stopVoice();
   stopLesson();
@@ -181,6 +183,7 @@ function pop(title, body, wide = false) {
   icons();
 }
 function close() {
+  stopExplanation();
   stopNative();
   stopVoice();
   stopLesson();
@@ -221,6 +224,7 @@ async function api(action = "state", fields = {}, scope = scopeFor(view)) {
   if (result.error) throw Error(result.error);
   data = result;
   me = data.me;
+  syncLiveAlerts(data);
 }
 function error(e) {
   const target = modal.open ? $("#modal .error") : $(".login .error");
@@ -282,7 +286,7 @@ function auth(register = false, owner = false) {
       ? ""
       : `<br>${btn(register ? "Already registered? Sign in" : "Don’t have an account? Create account", register ? "login" : "register", "", "plain")}`);
   if (owner)
-    app.innerHTML = `<div class="login">${logo}<button class="circle authTheme" type="button" aria-label="Switch light or dark theme" data-a="lights">◐</button>${panel("Owner sign in", "<p>Private access for ArenaPass administrators.</p>" + html)}<p class="release-note">ArenaPass · v5.5.0</p></div>`;
+    app.innerHTML = `<div class="login">${logo}<button class="circle authTheme" type="button" aria-label="Switch light or dark theme" data-a="lights">◐</button>${panel("Owner sign in", "<p>Private access for ArenaPass administrators.</p>" + html)}<p class="release-note">ArenaPass · v5.8.0</p></div>`;
   else pop(register ? "Join ArenaPass" : "Welcome back", html);
 }
 async function workspace(v) {
@@ -309,6 +313,7 @@ async function workspace(v) {
   }
 }
 function navigate(t) {
+  stopSearchMic();
   if (t === "Creator studio") {
     if (!me) return auth();
     if (me.role === "creator") return workspace("creator");
@@ -333,7 +338,7 @@ function navigate(t) {
   if (t === "History") ytMode = "History";
   if (t === "YouTube") {
     ytLoaded = false;
-    ytMode = "Trending";
+    ytMode = "Trending"; originalSearch = "";
     ytQuery = "";
     ytItems = [];
     ytNext = "";
@@ -420,7 +425,7 @@ function render() {
  ${data.streak ? go(rupees(data.finance.wallet.available), "Withdrawals", "creditChip") + btn("🔥 " + data.streak.count, "streakInfo", "", "dailyChip") : ""}
  ${btn("", "bell", "", "circle " + (unread() ? "unread" : ""), "bell")}
  ${me ? btn(avatar(me) + "<span>" + E(me.name) + "</span>" + i("chevron-down"), "account", "", "profile row") : btn("Sign in", "login", "", "btn primary", "user")}</header>
- <main><div class="content">${data.manualPayments ? hint("Sandbox · Owner-approved test credits only. No real payments or withdrawals.") : ""}<div id="streakSlot" aria-live="polite"></div><div id="body"></div><footer class="between wrap">ArenaPass · v5.5.0 ${view === "public" ? go("Contact support", "Contact", "plain") : btn("Back to website", "public", "", "plain")}</footer></div></main>`;
+ <main><div class="content">${data.manualPayments ? hint("Sandbox · Owner-approved test credits only. No real payments or withdrawals.") : ""}<div id="streakSlot" aria-live="polite"></div><div id="body"></div><footer class="between wrap">ArenaPass · v5.8.0 ${view === "public" ? go("Contact support", "Contact", "plain") : btn("Back to website", "public", "", "plain")}</footer></div></main>${view==="public"||view==="creator"?helpLauncher():""}`;
   body();
   if (tab === "Home" && view === "public") setTimeout(homeCampaign, 250);
   if (tab === "YouTube" && !ytLoaded && !ytBusy) loadYT();
@@ -1349,7 +1354,7 @@ function done(msg = "Saved") {
 document.addEventListener("submit", async (e) => {
   e.preventDefault();
   if (e.target.id === "yt-search") {
-    ytQuery = new FormData(e.target).get("q").trim();
+    ytQuery = correctedSearch(new FormData(e.target).get("q").trim());
     if (!["Live", "Videos", "Shorts", "Channel"].includes(ytMode))
       ytMode = "Search";
     ytLoaded = false;
@@ -1626,7 +1631,7 @@ document.addEventListener("click", async (e) => {
         $(".circle[data-a=bell]")?.classList.remove("unread");
         return pop(
           "Notifications",
-          data.notices
+          liveSoundPanel() + (data.notices
             .map((t) =>
               line(
                 E(t.message),
@@ -1666,7 +1671,7 @@ document.addEventListener("click", async (e) => {
                                 : "",
               ),
             )
-            .join("") || empty("No new announcements."),
+            .join("") || empty("No new announcements.")),
         );
       case "watch":
         return watchNow(stream(k));
@@ -1674,7 +1679,7 @@ document.addEventListener("click", async (e) => {
         return openYT(k);
       case "ytmode":
         if (k === "Following") return navigate("Following");
-        ytMode = k;
+        stopSearchMic(); originalSearch = ""; ytMode = k;
         ytQuery = "";
         ytVersion++;
         ytLoaded = false;
@@ -2021,6 +2026,10 @@ async function start() {
       syncTalk();
       if (watch) refreshChat();
       else roomAlert();
+      if (modal.open && modal.dataset.openRoom && !modal.querySelector(".prizeCard") && view==="public") {
+        const match=room(modal.dataset.openRoom);
+        if(match?.registration?.prize)roomDialog(match);
+      }
       if (modal.open && modal.dataset.openRoom && $("#playerRoomAccess")) {
         const r=room(modal.dataset.openRoom), access=$("#playerRoomAccess");
         const next=r ? roomAccessContent(r) : hint("Room unavailable.");
@@ -2037,7 +2046,7 @@ async function start() {
       $(".circle[data-a=bell]")?.classList.toggle("unread", unread());
       if (last < data.notices.length && unread()) {
         const latest = [...data.notices].sort((a, b) => b.time - a.time)[0];
-        toast(latest?.message || "New notification");
+        if(!latest?.tournamentLive) toast(latest?.message || "New notification");
         $(".circle[data-a=bell]")?.classList.add("unread");
       }
       if (

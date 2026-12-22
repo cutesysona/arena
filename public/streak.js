@@ -9,7 +9,7 @@ function countdown(v) {
     .join(":");
 }
 function warning(v, preview = false) {
-  return `<section class="streakAlert" aria-label="Daily streak reminder"><div class="streakIcon">${i("flame")}</div><div class="warningText"><small>${preview ? "PREVIEW · " : ""}${v.count}-DAY STREAK &nbsp; / &nbsp; DAILY REWARD</small><h2>Your streak is at risk</h2><p>Check in before midnight IST to keep your streak.</p></div><div class="remaining"><strong ${preview ? "" : "data-clock"}>${preview ? "06:00:00" : countdown(v)}</strong><small>TIME LEFT</small></div>${preview ? "" : btn("Claim 10 coins", "checkin", "", "btn saveStreak", "gift")}</section>`;
+  return `<section class="streakAlert" aria-label="Daily streak reminder"><div class="streakIcon">${i("flame")}</div><div class="warningText"><small>${preview ? "PREVIEW · " : ""}${v.count}-DAY STREAK &nbsp; / &nbsp; DAILY REWARD</small><h2>Your streak is at risk${explain("risk",true)}</h2><p>Check in before midnight IST to keep your streak.</p></div><div class="remaining"><strong ${preview ? "" : "data-clock"}>${preview ? "06:00:00" : countdown(v)}</strong><small>TIME LEFT</small></div>${preview ? "" : btn("Claim 10 coins", "checkin", "", "btn saveStreak", "gift")}</section>`;
 }
 function syncWarning() {
   const box = $("#streakSlot"),
@@ -31,14 +31,14 @@ function reminderSettings() {
   if (!v) return "";
   return (
     panel(
-      "Daily streak reminders",
+      "Daily streak reminders" + explain("streak"),
       line(
-        "Your streak is at risk",
+        "Your streak is at risk" + explain("risk"),
         "After 7 consecutive check-ins, get a reminder at 6 pm IST if you haven’t checked in that day.",
-        btn("Preview", "previewStreak"),
+        paired(btn("Preview", "previewStreak"),"preview"),
       ) +
         line(
-          "Email reminders",
+          "Email reminders" + explain("email"),
           !v.mailReady
             ? "Email delivery is not configured. In-app alerts are active."
             : !(me.googleVerified || me.emailVerified)
@@ -46,7 +46,7 @@ function reminderSettings() {
               : E(me.email) + " · Once per day at most",
           me.streakMail ||
             (v.mailReady && (me.googleVerified || me.emailVerified))
-            ? btn(me.streakMail ? "Turn off" : "Turn on", "streakMail")
+            ? (me.streakMail ? paired(btn("Turn off","streakMail"),"off") : btn("Turn on","streakMail"))
             : data.mailEnabled
               ? btn("Verify email", "emailBox")
               : v.mailReady && data.google

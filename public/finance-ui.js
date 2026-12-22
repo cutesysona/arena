@@ -180,7 +180,7 @@ function pointsPage() {
   const f = data.finance,
     streak = data.streak?.count || 0;
   return (
-    head("Loyalty & rewards", "Earn coins through ArenaPass activity.") +
+    head("Loyalty & rewards", "Earn coins through ArenaPass activity.", audioLanguagePicker()) +
     '<div class="walletHero coinsHero"><div><p>Your coins balance</p><b>' +
     f.points.toLocaleString("en-IN") +
     " <small>PTS</small></b><small>" +
@@ -197,31 +197,31 @@ function pointsPage() {
     streakDays() +
     inviteBox() +
     reminderSettings() +
-    section("Earn coins", "zap") +
+    section("Earn coins" + explain("earn"), "zap") +
     grid(
       panel(
-        "Daily check-in",
+        "Daily check-in" + explain("daily"),
         line(
-          "+10 coins",
-          "Once per calendar day",
+          "+10 coins" + explain("ten"),
+          "Once per calendar day" + explain("once",true),
           me.days?.includes(data.today)
             ? tag("Done")
-            : btn("Check in", "checkin"),
-        ) + line("+25 coins", "Every seven consecutive check-ins"),
+            : paired(btn("Check in","checkin"),"check"),
+        ) + line("+25 coins" + explain("weekly",true), "Every seven consecutive check-ins"),
       ) +
         panel(
-          "Watch ArenaPass guide",
+          "Watch ArenaPass guide" + explain("guide"),
           line(
-            "+10 coins daily",
+            "+10 coins daily" + explain("lessonCoins",true),
             (me.watchDay === data.today ? me.clips : 0) +
-              " / 10 tutorial plays today",
+              " / 10 tutorial plays today" + explain("tutorial",true),
             f.pointLedger.some((x) => x.key === "watch:" + data.today)
               ? tag("Completed")
-              : btn("Start lesson", "lesson"),
-          ) + hint("YouTube viewing never earns coins."),
+              : paired(btn("Start lesson", "lesson"),"start"),
+          ) + hint("YouTube viewing never earns coins." + explain("youtubeRule",true)),
         ) +
         panel(
-          "Games & referrals",
+          "Games & referrals" + explain("games"),
           line(
             "+50 coins",
             "Winner of an official or creator free-entry tournament",
