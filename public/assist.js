@@ -85,8 +85,47 @@ function openHelp(){
  const account=me?.id||"guest";
  if(account!==supportUser){supportUser=account;chatLog=[]}
  const hi=language==="hi";
- pop("ArenaPass AI Help",'<div class="helper"><div class="between"><select id="helpLang" aria-label="Reply language"><option value="hi">Hindi / Hinglish</option><option value="en" '+(!hi?'selected':'')+'>English</option></select>'+explain("intro")+'</div><div class="chatLog" role="log">'+botLine({text:hi?"Namaste! Aapko kis cheez mein help chahiye? Hindi, Hinglish ya English mein poochhein.":"How can I help you with ArenaPass?"})+chatLog.map(botLine).join("")+'</div><div class="controls">'+["booking","funds","otp","earn","video"].map(k=>'<button type="button" class="btn soft" data-topic="'+k+'">'+E(helpTopics[k][0])+'</button>').join("")+'</div><form id="askHelp" class="row"><input name="question" aria-label="Question" placeholder="'+(hi?"Apna sawaal likhein…":"Ask a question…")+'" required maxlength="450" autocomplete="off"><button class="btn primary">Send</button></form><small>'+(data.cloudHelp&&me?'Optional AI answers use OpenAI when selected. ':'On-device help. ')+'Never share passwords, OTPs or bank details.</small>'+(data.cloudHelp&&me?'<label class="row"><input type="checkbox" id="cloudChoice"> Send this question to OpenAI for a detailed reply</label>':'')+'<div class="between"><button class="btn" data-helper="team">Message team</button><button class="plain" data-helper="inbox">Support inbox</button></div></div>');
+ pop("ArenaPass AI Help",'<div class="helper"><div class="between"><select id="helpLang" aria-label="Reply language"><option value="hi">Hindi / Hinglish</option><option value="en" '+(!hi?'selected':'')+'>English</option></select>'+explain("intro")+'</div><div class="chatLog" role="log">'+botLine({text:hi?"Namaste! Aapko kis cheez mein help chahiye? Hindi, Hinglish ya English mein poochhein.":"How can I help you with ArenaPass?"})+chatLog.map(botLine).join("")+'</div><div class="controls">'+["booking","funds","otp","earn","video"].map(k=>'<button type="button" class="btn soft" data-topic="'+k+'">'+E(helpTopics[k][0])+'</button>').join("")+'</div><div class="controls"><button class="plain" data-helper="prizes">My prizes</button><button class="plain" data-helper="wallet">My balance</button><button class="plain" data-helper="clear">Clear chat</button></div><form id="askHelp" class="row"><input name="question" aria-label="Question" placeholder="'+(hi?"Apna sawaal likhein…":"Ask a question…")+'" required maxlength="450" autocomplete="off"><button class="btn primary">Send</button></form><small>'+(data.cloudHelp&&me?'Optional AI answers use OpenAI when selected. ':'On-device help. ')+'Never share passwords, OTPs or bank details.</small>'+(data.cloudHelp&&me?'<label class="row"><input type="checkbox" id="cloudChoice"> Send this question to OpenAI for a detailed reply</label>':'')+'<div class="between"><button class="btn" data-helper="team">Message team</button><button class="plain" data-helper="inbox">Support inbox</button></div></div>');
  const log=$(".chatLog");log.scrollTop=log.scrollHeight;
+}
+function personalHelp(question,hi){
+ const q=question.toLowerCase();
+ const topic=/prize|reward status|jeet|inaam|inam|इनाम|जीत|पुरस्कार|result status/.test(q)?"prize":
+ /my (wallet|balance)|kitn.*(paise|balance)|mera balance|बैलेंस|my payment|deposit status/.test(q)?"wallet":
+ /my ticket|ticket status|टिकट की/.test(q)?"ticket":
+ /my (match|registration|slot|tournament)|mera (slot|match)|मेरे मैच/.test(q)?"slot":
+ /can't join|cannot join|join nahi|join nhi|बुक नहीं/.test(q)?"join":null;
+ if(!topic)return;
+ if(!me)return hi?"Apna status dekhne ke liye sign in karein.":"Sign in to check your status.";
+ if(topic==="wallet"){
+   if(!data.manualPayments)return hi?"Test wallet band hai.":"Test wallet is off.";
+   const last=data.testRequests.find(x=>x.user===me.id);
+   return (hi?"Aapke test credits ":"Your test credits ")+money(data.testFunds)+(last?" · "+last.status+" "+money(last.amount):"")+(hi?". Real withdrawal band hai.":". Cash withdrawals are disabled.");
+ }
+ if(topic==="ticket"){
+   const t=data.tickets.filter(x=>x.user===me.id);
+   return t.slice(0,4).map(x=>"#"+x.id.slice(0,8)+" · "+x.status).join(" / ")||(hi?"Koi ticket nahi mila.":"No support tickets found.");
+ }
+ const candidates=data.rooms.filter(r=>topic==="join"?!closed(r):r.joined&&r.registration&&(topic!=="prize"||r.status==="Completed"));
+ const named=candidates.filter(r=>q.includes(r.title.toLowerCase()));
+ const list=named.length?named:candidates;
+ if(!list.length)return hi?"Is category mein koi match nahi mila. My tournaments mein All dekhein.":"No matching events. Check My tournaments → All.";
+ return list.slice(0,4).map(r=>{
+   const p=r.registration;
+   let msg=r.status;
+   if(topic==="join"){
+     msg=bookingState(r).text;
+     if(!p&&bookingState(r).open&&r.fee&&data.testFunds<r.fee*r.size)msg=hi?"Test credits kam hain. Payments dekhein.":"Insufficient test credits. Open Payments.";
+   }else if(topic==="slot")msg+=" · Slot #"+p.slot;
+   else if(p.dq)msg=hi?"Entry disqualify hui. Contact se review maangein.":"Disqualified. Contact support to appeal.";
+   else if(p.prize?.coins)msg=p.prize.coins+" coins · Rewards";
+   else if(p.prize?.paise)msg=money(p.prize.paise/100)+(hi?" simulated credit mila. Real cash nahi.":" simulated credit. No real cash payout.");
+   else if(r.verified)msg=r.review||"Reviewed";
+   else if(r.needsProof)msg=hi?"Screenshot bhejein. Deadline ":"Upload your screenshot by ",msg+=date(r.finished+1800000);
+   else if(r.fee&&!p.proof)msg=hi?"Screenshot nahi mila. Contact se help lein.":"No evidence on file. Contact support.";
+   else msg=hi?"Result verification baaki hai.":"Awaiting result verification.";
+   return r.title+" · "+msg;
+ }).join(" / ");
 }
 async function askHelp(input,topic){
  const question=input.trim();if(!question)return;
@@ -95,6 +134,8 @@ async function askHelp(input,topic){
  const add=v=>{if(!log.isConnected)return;chatLog.push(v);chatLog=chatLog.slice(-20);log.insertAdjacentHTML("beforeend",botLine(v));log.scrollTop=log.scrollHeight};
  form.reset();add({text:question,user:true});
  const key=topic||matchHelp(question), hi=language==="hi";
+ const personal=!topic&&personalHelp(question,hi);
+ if(personal){add({text:personal});return}
  let answer=key?helpTopics[key][hi?1:2]:hi?"Thoda detail mein batayein. Aap Message team se bhi madad le sakte hain.":"Can you describe the issue in more detail? You can also message our team.";
  if($("#cloudChoice")?.checked&&!topic){
    $("#cloudChoice").checked=false;
@@ -118,6 +159,9 @@ document.addEventListener("click",e=>{
  if(button.dataset.say)return speakTopic(button.dataset.say,button);
  if(button.dataset.topic)return askHelp(helpTopics[button.dataset.topic][0],button.dataset.topic);
  if(button.dataset.helper==="open")return openHelp();
+ if(button.dataset.helper==="clear"){chatLog=[];return openHelp()}
+ if(button.dataset.helper==="prizes")return askHelp("My prize status");
+ if(button.dataset.helper==="wallet")return askHelp("My balance");
  if(!me){close();return auth()}
  navigate(view==="creator"?"Tickets":"Contact");
  if(button.dataset.helper==="team"){

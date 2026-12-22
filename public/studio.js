@@ -158,7 +158,8 @@ function roomDialog(r, manage = false) {
       "Mobile only · No PC or emulator. The host checks game IDs and fair play.",
     );
   if (r.announcementOnly) html += hint("Public announcement. No registration fee collected or prize promised.");
-  if (r.fee && !r.announcementOnly)
+  if(r.podium)html+=line("Podium · 70% of booked entry credits","First / second / third · "+r.podium.join("% / ")+"%. No kill bonus. Submit your screenshot within 30 minutes. Unfilled shares are unallocated. Test credits only.");
+  else if (r.fee && !r.announcementOnly)
     html += line(
       (data.tournamentTest ? "Simulated performance " : "Historical performance ") +
         money(r.fee * r.cap * 0.6365) +
@@ -346,7 +347,7 @@ function roomDialog(r, manage = false) {
     if (p.prize) {
       const award=p.prize.coins ? p.prize.coins+" coins added to Rewards" :
         p.prize.paise ? money(p.prize.paise/100)+(p.prize.manual?" added to test credits":" added to demo wallet") : "No prize earned";
-      html += '<div class="prizeCard"><strong>'+(p.place===1?"🏆 Congratulations! You won!":"Results verified")+'</strong><p>In-game position #'+p.place+' · '+award+'</p><small>'+date(p.prize.time)+'</small></div>';
+      html += '<div class="prizeCard"><strong>'+(p.place===1?"🏆 Congratulations! You won!":"Results verified")+'</strong><p>In-game position #'+p.place+' · '+award+'</p><small>'+date(p.prize.time)+(p.prize.reference?' · Ref '+E(p.prize.reference.slice(0,12)):'')+'</small></div>';
     }
     if (p.dq) html += hint("Disqualified · " + E(p.dq));
     else if (!ended)

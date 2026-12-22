@@ -1,3 +1,4 @@
+const initialBrowse=new URLSearchParams(location.search).get("browse");
 let googleEmail = "";
 const $ = (q) => document.querySelector(q),
   app = $("#app"),
@@ -320,7 +321,7 @@ function auth(register = false, owner = false) {
       ? ""
       : `<br>${btn(register ? "Already registered? Sign in" : "New here? Create a new account", register ? "login" : "register", "", "plain")}`);
   if (owner)
-    app.innerHTML = `<div class="login">${logo}<button class="circle authTheme" type="button" aria-label="Switch light or dark theme" data-a="lights">◐</button>${panel("Owner sign in", "<p>Private access for ArenaPass administrators.</p>" + html)}<p class="release-note">ArenaPass · v5.9.0</p></div>`;
+    app.innerHTML = `<div class="login">${logo}<button class="circle authTheme" type="button" aria-label="Switch light or dark theme" data-a="lights">◐</button>${panel("Owner sign in", "<p>Private access for ArenaPass administrators.</p>" + html)}<p class="release-note">ArenaPass · v6.0.0</p></div>`;
   else pop(register ? "Join ArenaPass" : "Welcome back", html);
 }
 async function workspace(v) {
@@ -459,7 +460,7 @@ function render() {
  ${data.streak ? go(rupees(data.finance.wallet.available), "Withdrawals", "creditChip") + btn("🔥 " + data.streak.count, "streakInfo", "", "dailyChip") : ""}
  ${btn("", "bell", "", "circle " + (unread() ? "unread" : ""), "bell")}
  ${me ? btn(avatar(me) + "<span>" + E(me.name) + "</span>" + i("chevron-down"), "account", "", "profile row") : btn("Sign in", "login", "", "btn primary", "user")}</header>
- <main><div class="content">${data.manualPayments ? hint("Sandbox · Owner-approved test credits only. No real payments or withdrawals.") : ""}<div id="streakSlot" aria-live="polite"></div><div id="body"></div><footer class="between wrap">ArenaPass · v5.9.0 ${view === "public" ? go("Contact support", "Contact", "plain") : btn("Back to website", "public", "", "plain")}</footer></div></main>${view==="public"||view==="creator"?helpLauncher():""}`;
+ <main><div class="content">${data.manualPayments ? hint("Sandbox · Owner-approved test credits only. No real payments or withdrawals.") : ""}<div id="streakSlot" aria-live="polite"></div><div id="body"></div><footer class="between wrap">ArenaPass · v6.0.0 ${view === "public" ? go("Contact support", "Contact", "plain") : btn("Back to website", "public", "", "plain")}</footer></div></main>${view==="public"||view==="creator"?helpLauncher():""}`;
   body();
   if (tab === "Home" && view === "public") setTimeout(homeCampaign, 250);
   if (tab === "YouTube" && !ytLoaded && !ytBusy) loadYT();
@@ -627,6 +628,28 @@ const choices = (items) =>
 const create = () => btn("New tournament", "create", "", "btn primary", "plus");
 const mine = () =>
   data.rooms.filter((r) => view === "owner" || r.host === me?.id);
+function personalFilters(r){
+  const p=r.registration, labels=["All","Registered",r.status,r.game,r.fee?"Paid":"Free"];
+  if(r.status==="Open"&&r.date>Date.now())labels.push("Upcoming");
+  if(r.status==="Completed"){
+    if(!r.verified&&!p.dq)labels.push("Results pending");
+    if(r.verified&&p.place)labels.push(p.place===1?"Won":"Lost");
+    if(!r.verified&&!p.dq&&(p.proof?.rank===1||p.proof?.kills>0))labels.push("Prize pending");
+    if(p.prize?.coins||p.prize?.paise)labels.push("Reward credited");
+  }
+  return labels;
+}
+function personalMatches(){
+ const list=data.rooms.filter(r=>r.joined&&r.registration);
+ const rows=list.filter(r=>personalFilters(r).includes(filter)&&match(r.game,r.title,r.mode));
+ return head("My tournaments",list.length+" registrations · Your match history and rewards",go("Find a match","Tournaments"))+
+ choices(["All","Upcoming","Registered","Live","Completed","Results pending","Won","Lost","Cancelled","Prize pending","Reward credited","Free","Paid",...new Set(list.map(r=>r.game))])+
+ grid(rows.map(r=>{
+   const p=r.registration;
+   const reward=p.prize?.coins?p.prize.coins+" coins":p.prize?.paise?money(p.prize.paise/100)+" simulated":"";
+   return '<div>'+roomCard(r)+line("Slot #"+p.slot,p.dq?"Disqualified":p.place?"In-game position #"+p.place:r.status==="Completed"&&!r.verified?(p.proof?"Review pending":r.needsProof?"Upload your screenshot":"Awaiting review"):E(r.status),reward?tag(reward):"")+"</div>";
+ }).join("")||empty(list.length?"No matches for this filter. Select All or clear search.":"Book a slot to see it here."));
+}
 function page() {
   const special = newPage();
   if (special !== undefined) return special;
@@ -719,8 +742,8 @@ function page() {
             .join("") || empty("No active streams."),
         )
       );
+    case "My tournaments": return personalMatches();
     case "Tournaments":
-    case "My tournaments":
     case "All tournaments":
     case "My rooms":
       return (
@@ -1278,6 +1301,10 @@ function createRoom() {
           "number",
           'max="10000" step="1"',
         ) +
+        (view==="owner" && data.tournamentTest ?
+          sel("Prize format","prizeFormat",["Performance","Podium"])+
+          '<div id="podiumFields" hidden>'+hint("Divide 70% of booked entry credits by placement. Shares must total 100%. Unfilled places remain unallocated.")+
+          ["first","second","third"].map((k,i)=>field("Position #"+(i+1)+" share (%)",k+"Pct",[60,30,10][i],"number",'min="0" max="100"')).join("")+'</div>':"")+
         hint(
           data.tournamentTest
             ? "Test event only. Players book with approved test credits. No real money."
@@ -1531,6 +1558,7 @@ document.addEventListener("submit", async (e) => {
 document.addEventListener("change", (e) => {
   if (!modal.querySelector("[data-act=create]")) return;
   const key = e.target.name;
+  if(key==="prizeFormat")$("#podiumFields").hidden=e.target.value!=="Podium";
   if (key === "game") updateModes();
   if (key === "mode") capacity();
   if (key === "entry") {
@@ -2035,6 +2063,9 @@ async function start() {
     );
     auth(true);
   }
+  const browse=initialBrowse;
+  if(view==="public"&&browse==="games")navigate("Tournaments");
+  if(view==="public"&&browse==="support")navigate("Contact");
   const linkedRoom = new URLSearchParams(location.search).get("tournament");
   if (linkedRoom && view === "public" && room(linkedRoom)) {
     if (!me) sessionStorage.setItem("apTournamentInvite",linkedRoom);
