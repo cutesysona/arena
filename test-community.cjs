@@ -252,7 +252,7 @@ async function main() {
   await call(who, "staff", "monetization", toggle, 403);
   await call("m", "creator", "monetization", toggle, 403);
   const admin = await call("o", "admin", "monetization", toggle);
-  assert(admin.system.gateway.includes("off"));
+  assert(admin.system.gateway.includes("disabled"));
   assert(!(await app("m", "state")).system);
   assert(!(await app("m", "state")).paymentDiagnostic);
   await call("m", "creator", "create", draft, 400);

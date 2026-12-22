@@ -4,7 +4,7 @@ const dir=fs.mkdtempSync(path.join(os.tmpdir(),"ap-beta-")),origin="https://beta
 const env={...process.env,PORT:"0",ARENA_LIVE:"1",ARENA_SANDBOX:"1",ARENA_PUBLIC_TEST:"1",PAYTM_MODE:"off",ARENA_TEST_FIXTURES:"0",ARENA_DATA_DIR:dir,ARENA_REQUIRE_EXISTING_DB:"0",ARENA_URL:origin,OWNER_PASSWORD:"PrivateOwnerTest53!",PILOT_PASSWORD:"OldPrivatePreview53!",RESEND_API_KEY:"",YOUTUBE_API_KEY:"",GOOGLE_CLIENT_ID:"",GOOGLE_CLIENT_SECRET:""};
 let child;
 async function run(){
- const fail=spawnSync(process.execPath,["server.js"],{env:{...env,PAYTM_MODE:"staging"},timeout:4000});
+ const fail=spawnSync(process.execPath,["server.js"],{env:{...env,ARENA_SANDBOX:"0"},timeout:4000});
  assert.match(fail.stderr.toString(),/Public beta needs/);
  child=spawn(process.execPath,["-e",'const http=require("node:http"),listen=http.Server.prototype.listen;http.Server.prototype.listen=function(){this.prependListener("listening",()=>console.log("LOCALPORT "+this.address().port));return listen.call(this,0,"127.0.0.1")};require("./server")'],{env,stdio:["ignore","pipe","inherit"]});
  let txt="";
@@ -19,7 +19,7 @@ async function run(){
  const page=await fetch(base+"/app");assert.equal(page.status,200);assert.equal(page.headers.get("www-authenticate"),null);
  await api("admin","state",{},403);
  let s=await api("app","state");
- assert.equal(s.publicTest,true);assert.equal(s.paytm,null);assert.equal(s.tournamentTest,false);
+ assert.equal(s.publicTest,true);assert.equal(s.paytm,null);assert.equal(s.tournamentTest,true);assert.equal(s.manualPayments,true);
  await api("app","register",{email:"beta@example.test",name:"Beta Test",password:"BetaTestPass53",confirm:"BetaTestPass53",mobile:"9000000000"});
  await api("app","topup",{amount:230},400);
  assert.equal((await api("app","state")).supportFunds,0);

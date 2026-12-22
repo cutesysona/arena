@@ -1,31 +1,28 @@
+# New service example only; update an existing service manually per README.md.
 services:
   - type: web
-    name: arenapass
+    name: arenapass-beta
     runtime: node
-    plan: starter
-    buildCommand: npm ci --ignore-scripts && node lib/verify-release.js
+    plan: free
+    buildCommand: npm ci --omit=dev --ignore-scripts && node lib/verify-release.js
     startCommand: npm start
     healthCheckPath: /healthz
-    disk:
-      name: arena-data
-      mountPath: /var/data
-      sizeGB: 1
     envVars:
-      - key: PAYTM_MODE
-        value: "off"
-      - key: ARENA_REQUIRE_EXISTING_DB
-        sync: false
       - key: NODE_VERSION
         value: "24.x"
       - key: ARENA_LIVE
         value: "1"
+      - key: ARENA_SANDBOX
+        value: "1"
+      - key: ARENA_PUBLIC_TEST
+        value: "1"
       - key: ARENA_STORAGE
-        value: sqlite
-      - key: ARENA_DATA_DIR
-        value: /var/data
-      - key: ARENA_URL
-        value: https://arena-2q6f.onrender.com
-      - key: OWNER_PASSWORD
+        value: postgres
+      - key: DATABASE_URL
         sync: false
-      - key: PILOT_PASSWORD
+      - key: ARENA_REQUIRE_EXISTING_DB
+        sync: false
+      - key: ARENA_URL
+        sync: false
+      - key: OWNER_PASSWORD
         sync: false

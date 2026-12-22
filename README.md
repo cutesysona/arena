@@ -1,55 +1,77 @@
-> **Current deployment and recovery instructions: [UPDATE.md](UPDATE.md).** Use the 5.4 release manifest, the review-branch script, and the PostgreSQL migration instructions. For Render PostgreSQL, set ARENA_STORAGE=postgres and DATABASE_URL. The optional SQLite mode needs persistent disk storage. New paid event listings are public; production tournament-entry fee collection is not enabled.
+# ArenaPass 5.5 — Manual approval beta
 
-# ArenaPass 5.4.0 · Nightfall
+A complete Node.js 24+ web application with player, creator, staff and owner dashboards.
+Dark mode is the default; each visitor can choose light mode from the header.
 
-Read UPDATE.md before deploying. Paytm is optional and off by default.
+## What changed
+- No Paytm checkout, API credentials, callback verification, or manual UPI reference.
+- Players request a whole rupee amount of simulated test credits and optionally a note.
+- Owners review requests from Owner dashboard → Review requests or Finance.
+- Approval credits the test wallet once; rejection credits nothing. The request, decision and ledger persist.
+- Approved test credits can be used for test bookings, memberships and Superchats.
+- Test credits are not real money and cannot be withdrawn. Real payments and payouts are disabled.
+- Old gateway records are retained privately in the database, not converted to test credits.
+- Free tournaments, creator permissions, notifications, room release, email verification and other existing features remain.
+- Existing public announcement-only paid events stay closed; create a new paid test tournament for booking.
 
-## Run on Windows
+## Update your existing Render service (recommended)
 
-Extract the ZIP first. In VS Code choose File → Open Folder and select ArenaPass54. Open Terminal → New Terminal. Node.js 24 or later is required.
+**Before changing anything:** open your current /admin dashboard and download the private account backup. If you already use PostgreSQL, also make a database backup. Keep backups private. Do not delete the current database or service.
 
+1. Extract the entire ZIP into a new folder and open it in VS Code. Install Node.js 24+ and Git.
+2. In the VS Code terminal run:
+   ```
+   npm ci --ignore-scripts
+   node lib/verify-release.js
+   npm test
+   ```
+   The verification command must say ArenaPass 5.5.0 complete release verified.
+3. Update your existing cutesysona/arena GitHub repository with the **whole folder structure**, not a selection of JavaScript files. Use the root with Dockerfile, package.json, package-lock.json, server.js, games.json, restore.cjs, import-postgres.cjs, lib/ and public/. Include .dockerignore and .gitattributes. Do not upload .env, node_modules, account backups, or any *.sqlite files. See START_HERE.txt and Prepare-GitHub.ps1 for a safer branch-based upload.
+4. In Render open your existing web service → Environment. Keep the same working PostgreSQL database URL and scope. Add/update these variables (do not paste literal placeholders):
+
+| Key | Value |
+| --- | --- |
+| ARENA_LIVE | 1 |
+| ARENA_SANDBOX | 1 |
+| ARENA_PUBLIC_TEST | 1 |
+| ARENA_STORAGE | postgres |
+| DATABASE_URL | your **existing** PostgreSQL internal connection URL (secret) |
+| ARENA_REQUIRE_EXISTING_DB | 1, if your existing sandbox database already contains your accounts |
+| ARENA_TEST_FIXTURES | 0 |
+| ARENA_URL | https://arena-2q6f.onrender.com (or your configured canonical HTTPS origin; no trailing slash) |
+| OWNER_PASSWORD | keep your securely configured password, minimum 16 characters |
+| NODE_VERSION | 24.x (for native Node runtime; Dockerfile already uses Node 24) |
+
+Keep any existing Google, Resend, YouTube and other nonpayment settings. Remove unused PAYTM_MID, PAYTM_MERCHANT_KEY, PAYTM_WEBSITE, PAYTM_MODE (or leave PAYTM_MODE=off; it has no effect). Rotate any secret that was shared in screenshots or chats. For public testing the extra browser HTTP sign-in prompt is disabled; normal ArenaPass registration/login and owner-only authorization stay enabled. For a private sandbox set ARENA_PUBLIC_TEST=0 and a private PILOT_PASSWORD of at least 16 characters.
+
+**Do not switch ARENA_SANDBOX from 0 to 1 on a database that holds your production accounts and expect them to appear.** Environments are isolated intentionally. Existing 5.4 sandbox accounts are preserved when the same PostgreSQL URL and sandbox scope are used. For a brand-new database only, use ARENA_REQUIRE_EXISTING_DB=0 on the initial boot; once verified, set it to 1. Never turn off the guard simply to make a missing existing database start.
+
+5. Save environment changes and deploy the latest commit from the configured branch. For the Docker runtime keep the provided Dockerfile. For native Node use build command `npm ci --omit=dev --ignore-scripts && node lib/verify-release.js` and start command `npm start`.
+6. Confirm logs show release 5.5.0 and `Account storage: PostgreSQL · sandbox · existing accounts loaded`. Login with existing user credentials. You may have to sign in again but should not need to register. If the database is missing, stop and check the URL/scope rather than starting from scratch.
+
+## Test the complete flow
+1. Player: visit /app, sign in, Payments → Request test funds, enter 200 and optionally a note, submit.
+2. Owner: visit /admin, sign in with Owner ID `owner`, select Review requests or Finance, check the pending request, Approve (or Reject).
+3. Player: click Refresh status or wait for the refresh. Approved request adds ₹200 in **test credits** and displays Approved. Rejected adds nothing.
+4. Owner or eligible verified creator: create a new paid test tournament. Keep it Open. The player selects Book slot, selects an available slot, enters game details and confirms using test credits.
+5. Confirm the test balance decreases by the entry fee and booking shows in My tournaments. Cancellation restores credits under existing cancellation rules.
+6. Reload pages and restart the server; account, request and balance stay saved. The theme toggle saves the user's preference.
+
+No step involves a real bank or UPI transfer. Do not use the approval button to acknowledge offline real-money deposits. For future real payments, use an approved gateway and suitable legal/compliance review, separate from this beta.
+
+## Local testing on Windows (new disposable database)
+Open an extracted copy separate from any real database.
 ```powershell
-node --version
-Get-Item package.json
-npm ci
-npm test
+npm ci --ignore-scripts
+$env:ARENA_MANUAL_TEST="1"
 npm start
 ```
+Read the addresses and first owner credentials printed in the terminal; open /app and /admin. SQLite is stored locally in the project folder and is suitable for local tests. Keep the database file and use the same folder for local restarts.
 
-Keep this terminal open. If port 3000 is busy, use the address the program prints. Use Ctrl+C to stop. A second server in the same folder will be blocked. For local use you can also double-click Start-Windows.cmd. No private API keys are included.
+## Owner login recovery (existing database)
+OWNER_PASSWORD initializes the owner password only when a new database is created. Changing the variable alone does not reset a stored password. To intentionally reset it, keep your normal OWNER_PASSWORD configured and temporarily set OWNER_RESET_ID to a new unique string of at least 12 characters and OWNER_RESET_PASSWORD to a new private password of at least 16 characters. Deploy, log in, then remove both reset variables and redeploy. Never share these values. Changing the initial password does not delete users.
 
-| Route | Access |
-| --- | --- |
-| /app | Sign up or sign in. Open Profile to edit your name, bio, avatar or contact number. |
-| /admin | Sign in as owner with the first-run password printed privately in the local terminal or your existing password. |
-| /creator | Apply from Creator studio with the required channel evidence. The owner reviews this under Verification. Only approved creators and the owner can host matches. |
-| /staff | The owner creates accounts under Staff. Open this route in another browser profile. |
+## Existing data / migrations
+If your existing version is already connected to PostgreSQL, **no import is needed**. For migrating an old compatible SQLite owner backup only, use the included import-postgres.cjs against an empty database of the matching scope. The script rejects overwriting an existing database and rejects scope mismatches. See HOSTING.md. Previously erased ephemeral data cannot be recovered without a surviving backup.
 
-Test separate roles in separate browser profiles so the sign-in cookie does not switch users. A fresh database starts with just the owner. An existing database keeps its accounts and records.
-
-## What to test
-
-1. Open Rewards → Invite friends. Copy the link or use WhatsApp. A friend opening the link in a signed-out browser sees the optional referral field filled automatically. They can also enter your code manually. Older full account ID links still work. Use a hosted URL when inviting people outside your computer. The first signup awards 50 coins immediately, subsequent referrals require 20 active check-in days. Maximum 10 rewards in a rolling 30 days.
-2. Click the flame beside your name. Check in from Rewards once per IST calendar day. After seven consecutive days, missing today's check-in triggers an in-app reminder from 6 pm IST until midnight. Email requires consent, verified email, Resend and an awake server. Enable it at signup or in Rewards. The separate loyalty badge keeps its original grace period.
-3. Live streams → Go live accepts a public embeddable YouTube link. Select Portrait for vertical broadcasts. Stop live removes the listing and chat on ArenaPass. Stop the actual source broadcast separately in YouTube Studio. Any normal signed-in player can list a live stream.
-4. As host, select ••• alongside a viewer's message. Assign or remove a moderator. Hosts appear in gold, moderators in blue, active members in green and other names in black. A moderator can hide, restore or time out a viewer for 1 minute, 5 minutes, 1 hour or 24 hours. Use Manage to revisit hidden viewers. Changes apply to this ArenaPass channel. The host and owner control pins and followers-only mode.
-5. Use Home → Share video for community posts. Follow a channel to prioritise its videos. The owner publishes official links under /admin → Arena videos. Channel & links manages the channel ID and WhatsApp links. History lists up to 100 videos opened here within 30 days. A Seen label indicates an open, not playback completion.
-6. Open YouTube → Shorts. Swipe the strip below the player, use the arrow buttons, mouse wheel outside the iframe or keyboard arrows. YouTube controls gestures inside its iframe. Short-duration searches can include horizontal videos. Shared clips can be marked Shorts explicitly. Microphone search depends on browser support and permission.
-7. Promotions accepts one video per request. The owner approves or rejects placement under Promotions. No charge or receipt confirmation is made. A sponsored card appears on Home and playback starts on Watch. The ₹500 plan targets 5,000 distinct signed-in ArenaPass opens over four days. The tracker shows unique reach and opens. Campaigns behind schedule have priority. Placement ends at the target or deadline. Traffic determines delivery. The 90% checkpoint is 4,500 opens. Anonymous viewers and the campaign owner do not count. These are internal counters and do not guarantee YouTube views.
-8. During free booking read the guide, pick one team slot and enter every teammate's name and UID. The host saves the room ID and password separately, then publishes them to registered captains. Legacy events retain their five-minute unlock until updated. For existing paid registrations, open Past tournaments → Upload screenshot within 30 minutes of completion. Submit the rank, kills and image once. Missing proof triggers a bell reminder at closing and an update after 15 minutes. Free events retain host-only winner proof and full-room rules.
-9. Run npm test to exercise paid evidence and settlement logic in isolated temporary databases. Tests include mocked services and no real transfers.
-
-## Balance review
-
-4.4 issued 20,000 paise as a starting test credit when an eligible account had no cash entries. This could occur at registration or login. Version 4.5 excludes that specific legacy reason from available funds and credit totals. Old requests and their holds remain visible. A hold means review is pending. Only Paid entries contribute to paid net. Before considering any payment, review old ledger entries, including simulated tips, memberships and test credits. Historical records have not been repriced or cancelled.
-
-The support calculation for future memberships and Superchat is 70% to the host and 30% retained. Tournament and ad shares are separate. See UPDATE.md for production support checkout, tournament restrictions and test isolation.
-
-## Update your existing hosted service
-
-1. Compare the included code against your deployed branch and keep any later custom changes. Create a private backup of the current code and a consistent copy or snapshot of the SQLite data directory. Verify the backup can be restored before deploying. If the service uses temporary storage, preserve the database before restarting.
-2. Test this folder locally. In a separate branch of your existing repository, replace the application files at the same level as package.json. Include public/updates.js. Keep your existing .env, database, Git metadata and secrets outside the upload. Check the diff before merging. Automatic deployments can start when you push to a connected branch.
-3. Keep the same single Node service and persistent disk path. Use npm ci --ignore-scripts && node lib/verify-release.js to build and npm start to run. Set ARENA_LIVE=1, ARENA_DATA_DIR to the directory already containing arena.sqlite, and ARENA_URL to the exact HTTPS origin without a trailing slash. For the address shown in your recording use https://arena-2q6f.onrender.com if still current. Set OWNER_PASSWORD privately to 16 or more characters. Existing accounts keep their existing passwords. Preserve PILOT_PASSWORD if your test site is access restricted. The included render.yaml is a template for a new service only.
-4. Keep YOUTUBE_API_KEY for YouTube discovery. Without it, use direct links and a limited catalog. For email set RESEND_API_KEY and STREAK_FROM to a verified sender. Optional Google login uses GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET with the origin plus /google-callback. Restart after configuration. Check /healthz, sign in with an existing account, verify balances and test a new registration in a separate browser.
-5. Optional AdSense settings are ADSENSE_CLIENT, ADSENSE_SLOT and ADSENSE_ENABLED=1 for the standalone /play-guide article only. No ads are inserted into YouTube playback. No ad account, domain, sender or payment account has been connected by this package.
-6. Before public distribution review CREDITS.md and replace sample art and avatars with assets you own or have licensed. Review privacy requirements and set upload limits and retention for your audience. This single-process SQLite build stores images and messages with the app data. Monitor disk use and back it up. External delivery and live video depend on your provider accounts and embed permissions.
+Routes: /app (users), /creator (creators), /staff (staff), /admin (owner), /healthz (health).

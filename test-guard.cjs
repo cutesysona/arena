@@ -71,7 +71,7 @@ async function run() {
       await api("app", "login", { email: "owner", password });
       const state = await api("admin", "state");
       assert(state.tournamentTest);
-      assert.equal(state.paytm, "staging");
+      assert.equal(state.paytm, null); assert(state.manualPayments);
       if (guard === "0")
         await api("admin", "create", {
           entry: "Paid",
@@ -94,7 +94,7 @@ async function run() {
     }
   }
   console.log(
-    "PASS empty disk guard, isolated hosted Paytm staging, paid room persistence",
+    "PASS empty disk guard, isolated hosted manual sandbox, paid room persistence",
   );
 }
 run()

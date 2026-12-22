@@ -20,18 +20,19 @@ try {
     $privateFiles = git ls-files | Where-Object { $_ -match '(^|/)\.env($|\.(?!example$))|\.sqlite($|[-.])|\.pem$|\.key$' }
     if ($privateFiles) { throw 'Private data appears tracked in this repo. Back it up privately and remove it from tracking before continuing. Do not push database files or credentials.' }
     Run 'node' @((Join-Path $source 'lib\verify-release.js'))
-    Run 'git' @('switch','-c','arenapass-v5-4')
+    Run 'git' @('switch','-c','arenapass-v5-5')
     $files = @('.gitattributes','.dockerignore','.env.example','.gitignore','CREDITS.md','Caddyfile','Dockerfile','ArenaPass_Go_Live.md','HOSTING.md','LICENSES.txt','README.md','START_HERE.txt','Start-Windows.cmd','Prepare-GitHub.ps1','compose.yaml','games.json','lib','package-lock.json','package.json','public','render.yaml','server.js','restore.cjs','import-postgres.cjs','UPDATE.md')
     $files += @(Get-ChildItem -LiteralPath $source -Filter 'test*.cjs' | ForEach-Object Name)
     foreach ($file in $files) { Copy-Item -LiteralPath (Join-Path $source $file) -Destination $repo -Recurse -Force }
     Run 'node' @('lib/verify-release.js')
     Run 'npm.cmd' @('ci','--ignore-scripts')
     Run 'npm.cmd' @('test')
+    Run 'git' @('rm','--ignore-unmatch','--','lib/paytm.js','test-checkout.cjs','test-paytm-response.cjs')
     Run 'git' (@('add','--') + $files)
     Run 'node' @('lib/verify-release.js','--staged')
     Run 'git' @('diff','--cached','--stat')
-    Write-Host 'Update is staged on arenapass-v5-4. Review, commit and push this branch only when ready.'
-    Write-Host 'git commit -m "ArenaPass 5.4 PostgreSQL persistence"'
-    Write-Host 'git push -u origin arenapass-v5-4'
+    Write-Host 'Update is staged on arenapass-v5-5. Review, commit and push this branch only when ready.'
+    Write-Host 'git commit -m "ArenaPass 5.5 manual approval beta"'
+    Write-Host 'git push -u origin arenapass-v5-5'
     Write-Host 'Then open a pull request into the branch used by your hosting service.'
 } finally { Pop-Location }

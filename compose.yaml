@@ -3,13 +3,16 @@ services:
     build: .
     restart: unless-stopped
     environment:
+      ARENA_SANDBOX: "1"
+      ARENA_PUBLIC_TEST: "1"
+      ARENA_STORAGE: sqlite
       ARENA_URL: https://${ARENA_HOST:?set the domain}
       OWNER_PASSWORD: ${OWNER_PASSWORD:?set an initial owner password}
       YOUTUBE_API_KEY: ${YOUTUBE_API_KEY:-}
     volumes:
       - database:/data
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/app').then(r=>process.exit(r.ok?0:1))"]
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1))"]
       interval: 30s
       timeout: 5s
       retries: 3

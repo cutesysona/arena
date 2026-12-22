@@ -20,7 +20,7 @@ const Google = require("./lib/google"),
   YouTube = require("./lib/youtube"),
   { allows } = require("./lib/roles");
 const Mail = require("./lib/mail"),
-  Pay = require("./lib/paytm"),
+  Manual = require("./lib/manual-funding"),
   Ads = require("./lib/ads");
 const Work = require("./lib/work"),
   live = process.env.ARENA_LIVE === "1",
@@ -51,16 +51,14 @@ if (process.env.RENDER === "true" && !live)
   throw Error(
     "Render needs ARENA_LIVE=1 and persistent storage. Follow UPDATE.md",
   );
-if (process.env.ARENA_PUBLIC_TEST === "1" && (!Pay.hostedTest || process.env.PAYTM_MODE !== "off"))
-  throw Error("Public beta needs ARENA_LIVE=1, ARENA_SANDBOX=1 and PAYTM_MODE=off");
-if (
-  Pay.hostedTest && !Pay.publicTest &&
-  (process.env.PAYTM_MODE !== "staging" ||
-    (process.env.PILOT_PASSWORD || "").length < 16)
-)
-  throw Error(
-    "Sandbox needs staging mode and a private PILOT_PASSWORD (16+ characters)",
-  );
+const hostedTest = live && process.env.ARENA_SANDBOX === "1";
+const publicTest = hostedTest && process.env.ARENA_PUBLIC_TEST === "1";
+if (process.env.ARENA_PUBLIC_TEST === "1" && !hostedTest)
+  throw Error("Public beta needs ARENA_LIVE=1 and ARENA_SANDBOX=1");
+// This release never opens an external gateway, even with old Paytm credentials.
+const manualPayments = hostedTest || (!live && process.env.ARENA_MANUAL_TEST === "1");
+if (hostedTest && !publicTest && (process.env.PILOT_PASSWORD || "").length < 16)
+  throw Error("Private sandbox needs a PILOT_PASSWORD (16+ characters)");
 const mode = process.env.ARENA_STORAGE || (process.env.DATABASE_URL ? "postgres" : "sqlite");
 if (!["postgres", "sqlite"].includes(mode)) throw Error("ARENA_STORAGE must be postgres or sqlite");
 const postgres = mode === "postgres";
@@ -68,8 +66,8 @@ if (process.env.RENDER === "true" && !postgres && process.env.ARENA_STORAGE !== 
   throw Error("Set ARENA_STORAGE=postgres with DATABASE_URL, or explicitly configure a paid persistent SQLite disk. Refusing temporary storage on Render.");
 const protectedDB = process.env.ARENA_REQUIRE_EXISTING_DB === "1";
 const baseDir = process.env.ARENA_DATA_DIR || "/data";
-const dataDir = baseDir + (Pay.hostedTest ? "/sandbox" : "");
-const storageScope = !live ? "development" : Pay.hostedTest ? "sandbox" : "production";
+const dataDir = baseDir + (hostedTest ? "/sandbox" : "");
+const storageScope = !live ? "development" : hostedTest ? "sandbox" : "production";
 const dbPath = postgres ? "PostgreSQL · " + storageScope : live ? dataDir + "/arena.sqlite" : "arena.sqlite";
 let db, pgStore, instanceLock;
 function storageFault(error) {
@@ -79,7 +77,7 @@ function storageFault(error) {
 if (postgres) {
   pgStore = await require("./lib/postgres-store").open(process.env.DATABASE_URL, storageScope, storageFault);
 } else {
-  if (Pay.hostedTest) fs.mkdirSync(dataDir, { recursive: true, mode: 0o700 });
+  if (hostedTest) fs.mkdirSync(dataDir, { recursive: true, mode: 0o700 });
   if (protectedDB && !fs.existsSync(dbPath)) throw Error("Existing database missing. Check disk or restore backup. No accounts initialized.");
   instanceLock = new DatabaseSync(live ? dataDir + "/lock.sqlite" : ".arena-instance.sqlite");
   try { instanceLock.exec("PRAGMA busy_timeout=0; BEGIN IMMEDIATE"); }
@@ -276,13 +274,14 @@ if (live && !postgres) setInterval(backupDay, 3600000).unref();
 let s = saved ? JSON.parse(saved.data) : seed();
 if ((protectedDB || (postgres && saved)) && !s.users?.some((x) => x.role === "owner"))
   throw Error("Owner record missing. Check database.");
-if (live && saved && !!s.sandbox !== Pay.hostedTest)
+if (live && saved && !!s.sandbox !== hostedTest)
   throw Error("Incorrect sandbox / production database.");
-if (live) s.sandbox = Pay.hostedTest;
+if (live) s.sandbox = hostedTest;
 if (live && s.users.some((x) => x.sample))
   throw Error("Use a fresh server database without demo accounts");
 for (const d of s.drafts || []) d.id ??= id();
 Finance.init(s);
+Manual.init(s);
 for (const room of s.rooms)
   room.size ??= room.players.length
     ? 1
@@ -328,8 +327,7 @@ const month = () => new Date(now() + 19800000).toISOString().slice(0, 7);
 const online = (u) =>
   [...sessions.values()].some((t) => t.user === u.id && t.time > now() - 60000);
 const Streak = require("./lib/streak");
-const stagingRooms =
-  (!live || Pay.hostedTest) && !Pay.production && Pay.enabled();
+const stagingRooms = manualPayments;
 function snapshot(u, scope) {
   const worker = u?.role === "staff" && scope === "staff",
     own = u?.role === "owner" && scope === "admin",
@@ -456,8 +454,12 @@ function snapshot(u, scope) {
   return {
     streak,
     mailEnabled: Mail.ready(),
-    stage: Pay.enabled(),
-    paytm: Pay.enabled() ? (Pay.production ? "production" : "staging") : null,
+    stage: false,
+    paytm: null,
+    manualPayments,
+    testFunds: manualPayments && u ? Manual.balance(s, u.id) : 0,
+    testRequests: s.testFunding.requests.filter(x => own || x.user === u?.id),
+    testFundingLedger: s.testFunding.ledger.filter(x => own || x.user === u?.id),
     orders: (s.orders || [])
       .filter((x) => own || x.user === u?.id)
       .map(({ request, ...x }) => ({ ...x, product: request.action })),
@@ -546,23 +548,19 @@ function snapshot(u, scope) {
               }),
             )
         : [],
-    supportFunds: u?.funds || 0,
-    release: "5.4.0",
-    paymentDiagnostic: u?.role === "owner" ? (Pay.issue() || (Pay.production ? "Production credentials configured. Verify with a real approved transaction." : "Staging · test only")) : undefined,
+    supportFunds: manualPayments && u ? Manual.balance(s, u.id) : 0,
+    archivedSupportFunds: u?.funds || 0,
+    release: "5.5.0",
     system: own
       ? {
           path: dbPath,
           storage: mode,
           protectedDB,
-          gateway:
-            Pay.issue() ||
-            (Pay.production
-              ? "Production · credentials configured, payment unverified"
-              : "Staging · test money only"),
+          gateway: manualPayments ? "Manual test requests · owner approval required" : "Real payments disabled",
           live,
         }
       : undefined,
-    publicTest: Pay.publicTest,
+    publicTest: publicTest,
     tournamentTest: stagingRooms,
     drafts:
       own || creator
@@ -621,7 +619,7 @@ function vid(url) {
   return v;
 }
 const currentState = () => s;
-function act(b, u, session, res, state = currentState(), checkedPayment = false) {
+function act(b, u, session, res, state = currentState()) {
   const s = state;
   const a = b.action,
     owner = u?.role === "owner",
@@ -815,56 +813,29 @@ function act(b, u, session, res, state = currentState(), checkedPayment = false)
       ),
       "Host monetization paused",
     );
-  if (a === "depositReview") {
-    check(owner);
-    const d = find(s.deposits || []);
-    check(
-      d.status === "Pending" && ["Confirmed", "Rejected"].includes(b.status),
-    );
-    const p = s.users.find((x) => x.id === d.user);
-    d.status = b.status;
-    d.reviewed = now();
-    if (d.status === "Confirmed") p.funds = (p.funds || 0) + d.amount;
-    s.notices.unshift({
-      to: p.id,
-      message: "Support funds ₹" + d.amount + " · " + d.status,
-      time: now(),
-    });
-    log("Deposit " + d.id + " " + d.status);
-    return u;
+  if (Manual.handle(s, u, b, { enabled: manualPayments, id, check, log })) return u;
+  if (a === "depositReview") throw Error("Previous transfer records are archived for review only");
+  if (["tip", "membership"].includes(a) && (live || process.env.ARENA_TEST_FIXTURES !== "1" || manualPayments)) {
+    check(manualPayments, "Real payments are paused");
+    check(!b.payWith || b.payWith === "Test balance", "Choose test balance only");
+    const recipient = a === "tip" ? find(s.streams).host : b.id;
+    check(s.users.some(x => x.id === recipient && !x.disabled && ["creator", "owner"].includes(x.role)), "Choose a verified channel");
+    Manual.spend(s, u, num("amount", 1, 5000), a === "tip" ? "Test Superchat" : "Test membership", id, check);
   }
-  if (live || process.env.ARENA_TEST_FIXTURES !== "1") {
-    if (["tip", "membership"].includes(a)) {
-      const recipient = a === "tip" ? find(s.streams).host : b.id;
-      check(
-        s.users.some(
-          (x) =>
-            x.id === recipient &&
-            !x.disabled &&
-            ["creator", "owner"].includes(x.role),
-        ),
-        "Choose a verified channel",
-      );
-      const price = num("amount", 1, 5000);
-      if (!checkedPayment) {
-        check((u.funds || 0) >= price, "Choose Paytm checkout or add support funds first");
-        u.funds -= price;
-      }
+  if (a === "join" && find(s.rooms).fee) {
+    if (manualPayments) {
+      const r = find(s.rooms);
+      check(!r.announcementOnly, "Booking is not enabled for this event");
+      Manual.spend(s, u, r.fee * r.size, "Test slot · " + r.title, id, check);
+      b.method = "Manual test credits"; // Set on server, never trust client flags.
+    } else {
+      check(!live && process.env.ARENA_TEST_FIXTURES === "1", "Paid bookings are paused");
+      check(b.method !== "Manual test credits", "Manual test funding is disabled");
     }
-    check(
-      ![
-        "withdraw",
-        "payout",
-        "decision",
-        "demoCredit",
-        "revenue",
-
-        "checkOrder",
-        "redeem",
-      ].includes(a) &&
-        !(a === "join" && find(s.rooms).fee && !(stagingRooms && checkedPayment && !find(s.rooms).announcementOnly)),
-      "Payments are paused. No money moved.",
-    );
+  }
+  if (live || process.env.ARENA_TEST_FIXTURES !== "1" || manualPayments) {
+    check(!["withdraw","payout","decision","demoCredit","revenue","checkOrder","redeem"].includes(a),
+      "Payments are paused. No money moved.");
   }
   Work.guard(s, u, b, check);
   if (Work.act(s, u, b, { id, str, check, find })) {
@@ -1266,21 +1237,21 @@ const server = http.createServer(async (req, res) => {
   res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
   res.setHeader(
     "Content-Security-Policy",
-    "font-src 'self' data:; default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https://i.ytimg.com data:; frame-src https://www.youtube.com https://www.youtube-nocookie.com; media-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self' https://securestage.paytmpayments.com https://secure.paytmpayments.com",
+    "font-src 'self' data:; default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https://i.ytimg.com data:; frame-src https://www.youtube.com https://www.youtube-nocookie.com; media-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
   );
   try {
     const path = req.url.split("?")[0];
     if (path === "/healthz" && req.method === "GET") return res.end("ok");
     if (
       live &&
-      !Pay.publicTest && process.env.PILOT_PASSWORD &&
+      !publicTest && process.env.PILOT_PASSWORD &&
       path === "/" &&
       req.method === "GET"
     )
       return Ads.serve("/play-guide", res);
     if (
       live &&
-      !Pay.publicTest && process.env.PILOT_PASSWORD &&
+      !publicTest && process.env.PILOT_PASSWORD &&
       !["/play-guide", "/style.css", "/ads.txt", "/paytm-return"].includes(path)
     ) {
       const expected = Buffer.from(
@@ -1300,9 +1271,9 @@ const server = http.createServer(async (req, res) => {
         return res.end("Private preview");
       }
     }
-    if (path === "/paytm-return" && Pay.enabled()) {
+    if (path === "/paytm-return") {
       req.resume();
-      res.writeHead(303, { Location: "/app?orders=1" });
+      res.writeHead(303, { Location: "/app" });
       return res.end();
     }
     if (req.method === "GET") {
@@ -1479,117 +1450,8 @@ const server = http.createServer(async (req, res) => {
       ].includes(b.action)
     )
       throw Error("Verify your email before continuing");
-    const checkUser = () => {
-      u = s.users.find((v) => v.id === sessions.get(session)?.user);
-      check(
-        u && !u.disabled && ["member", "creator"].includes(u.role),
-        "Sign in again",
-      );
-    };
-    if (b.action === "topup") {
-      checkUser();
-      check(Pay.enabled(), "Paytm checkout is unavailable");
-      const o = Pay.order(
-        s,
-        u,
-        { action: "topup", amount: Number(b.amount) },
-        scope,
-        id,
-      );
-      const checkout = await Pay.start(o, root);
-      checkUser();
-      (s.orders ??= []).unshift(o);
-      await save();
-      return json({ checkout });
-    }
-    let verified, tx;
-    if (b.action === "checkOrder") {
-      checkUser();
-      check(Pay.enabled());
-      const findOrder = () =>
-        s.orders?.find((x) => x.user === u.id && x.id === b.order);
-      const pending = findOrder();
-      check(
-        pending?.status === "Pending" &&
-          (pending.mode || "staging") === process.env.PAYTM_MODE,
-        "Order already handled or not found",
-      );
-      tx = await Pay.verify(pending);
-      checkUser();
-      verified = findOrder();
-      check(
-        verified?.status === "Pending" && !s.orders.some((x) => x.tx === tx),
-        "Already processed",
-      );
-      if (verified.request.action === "topup") {
-        check(
-          Pay.payable(s, verified.request) === verified.amount &&
-            verified.amount > 0,
-          "Order mismatch",
-        );
-        const previous = JSON.stringify(s);
-        try {
-          verified.status = "Verified";
-          verified.tx = tx;
-          verified.confirmed = now();
-          u.funds = (u.funds || 0) + verified.amount;
-          s.notices.unshift({
-            to: u.id,
-            time: now(),
-            message:
-              "Paytm verified · ₹" +
-              verified.amount +
-              " added to support balance",
-          });
-          await save();
-        } catch (err) {
-          s = JSON.parse(previous);
-          throw err;
-        }
-        return json(snapshot(u, scope));
-      }
-      check(
-        ["tip", "membership"].includes(verified.request.action) ||
-          (!Pay.production && (process.env.ARENA_TEST_FIXTURES === "1" ||
-            (stagingRooms && verified.request.action === "join"))),
-      );
-      b = verified.request;
-      check(
-        allows(verified.scope, b.action, u) &&
-          Pay.payable(s, b) === verified.amount,
-        "Order mismatch",
-      );
-    } else if (
-      Pay.enabled() &&
-      ((["tip", "membership"].includes(b.action) && b.payWith === "Paytm") ||
-        (!Pay.production && (process.env.ARENA_TEST_FIXTURES === "1" ||
-         (stagingRooms && b.action === "join")))) &&
-      ["tip", "membership", "campaign", "join"].includes(b.action) &&
-      !(b.action === "join" && s.rooms.find((x) => x.id === b.id)?.fee === 0)
-    ) {
-      checkUser();
-      // Validate a direct order without subtracting support funds. Finalization
-      // requires separately verified Paytm status; client-provided flags cannot grant support.
-      const o = Pay.order(s, u, b, scope, id);
-      // Validate the entire request on a discarded copy before opening checkout.
-      const scratch = structuredClone(s);
-      act(
-        o.request,
-        scratch.users.find((x) => x.id === u.id),
-        session,
-        res,
-        scratch,
-        true,
-      );
-      const checkout = await Pay.start(o, root);
-      checkUser();
-      (s.orders ??= []).unshift(o);
-      await save();
-      return json({ checkout });
-    }
-    if (["tip", "membership"].includes(b.action) && b.payWith === "Paytm" && !verified) {
-      throw Error("Paytm checkout unavailable. No funds spent.");
-    }
+    if (["topup", "checkOrder"].includes(b.action) || b.payWith === "Paytm")
+      throw Error("External checkout is disabled. Use owner-approved test funding requests.");
     if (b.action === "discover") {
       const result = await YouTube.discover(b, s.config);
       res.setHeader("Content-Type", "application/json");
@@ -1598,14 +1460,9 @@ const server = http.createServer(async (req, res) => {
     if (b.action !== "state") {
       const before = JSON.stringify(s);
       try {
-        u = act(b, u, session, res, s, !!verified);
+        u = act(b, u, session, res, s);
         Finance.after(b, s, u, id);
         Work.sync(s, id, u, b);
-        if (verified) {
-          verified.status = "Verified";
-          verified.tx = tx;
-          verified.confirmed = now();
-        }
         if (b.action === "register" && Mail.ready() && !u.googleVerified) {
           const mail = Mail.prepare(u);
           Mail.send(mail).catch(() =>
@@ -1617,18 +1474,6 @@ const server = http.createServer(async (req, res) => {
         await write.run(JSON.stringify(s));
       } catch (e) {
         s = JSON.parse(before);
-        if (verified) {
-          const failed = s.orders.find((x) => x.id === verified.id);
-          failed.status = "Needs review";
-          failed.tx = tx;
-          failed.reason = e.message;
-          s.notices.unshift({
-            to: "host",
-            time: now(),
-            message: "Paytm payment needs review · " + failed.id,
-          });
-          await save();
-        }
         throw e;
       }
     }

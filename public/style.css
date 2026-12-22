@@ -2435,3 +2435,14 @@ html[data-mode="dark"] body {
 
 /* Room control and independent copy fields */
 .roomAccessCard{display:grid;gap:12px;border:1px solid var(--line,#7264a855);border-radius:16px;padding:16px;margin:14px 0;background:linear-gradient(135deg,rgba(111,70,245,.12),transparent 70%)}.roomAccessCard h3{margin:0}.roomAccessCard .line{min-width:0;gap:12px}.roomAccessCard .line>div{min-width:0}.roomValue{font-size:1.1rem;overflow-wrap:anywhere;letter-spacing:.04em}.roomAccessCard .btn{white-space:normal}.roomAccessCard .between{flex-wrap:wrap}
+
+/* Manual approval: Nightfall default, with optional light theme. */
+.testBalance{display:flex;justify-content:space-between;align-items:center;padding:20px;border:1px solid var(--border,#525b81);border-radius:16px;margin:12px 0;background:linear-gradient(135deg,#302260,#174956);color:#fff}
+.testBalance b{display:block;font-size:2rem;margin-top:6px;color:#fff}
+.testBalance small{font-size:.75rem;letter-spacing:.08em;color:#d9e6ff}
+.fundingRow{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;overflow-wrap:anywhere}
+.fundActions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.fundActions .status-Approved{background:#174536;color:#a4f3d2}
+.fundActions .status-Rejected{background:#502939;color:#ffc0c9}
+.status-Pending{background:#503a25!important;color:#ffdd9c!important}
+.authTheme{float:right;margin-top:6px}

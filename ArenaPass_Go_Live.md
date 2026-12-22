@@ -1,2 +1,3 @@
-# ArenaPass 5.2.0 deployment
-The current step-by-step deployment, data backup, payment configuration, and owner recovery guide is [UPDATE.md](UPDATE.md). Follow it rather than the previous first-time publish guides. Use the existing repository and hosting service.
+# Go live (test beta)
+
+Follow README.md and START_HERE.txt. Keep real payments and withdrawals disabled. No Paytm setup is needed in 5.5.

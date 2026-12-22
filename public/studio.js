@@ -62,7 +62,7 @@ function bookingState(r) {
     return {open:false,title:"Host account",text:"You cannot book your own event. Use a separate player account to book."};
   if (me?.role === "staff")
     return {open:false,title:"Staff account",text:"Sign in with a player account to book."};
-  return {open:true,title:r.fee?"Test booking open":"Booking open",text:r.fee?"Paytm staging · test money only.":"Free registration. Choose an available slot."};
+  return {open:true,title:r.fee?"Test booking open":"Booking open",text:r.fee?"Book using approved test credits. No real money.":"Free registration. Choose an available slot."};
 }
 function bookingLabel(r) {
   return r.fee ? "Book slot · "+money(r.fee*team(r))+" (test)" : "Book free slot";
@@ -579,6 +579,7 @@ function checkout(b) {
     "Confirm entry",
     steps(2) +
       price(r) +
+      (r.fee ? hint("Available test credits: " + money(data.testFunds) + ". Request funds in Payments if needed.") : "") +
       line(
         team(r) + " × " + money(r.fee) + " = " + money(r.fee * team(r)),
         "Slot #" + b.slot,
@@ -596,7 +597,7 @@ function checkout(b) {
           "agree",
           "I understand my slot is confirmed only after submission.",
         ),
-        r.fee ? "Continue to Paytm · test only" : "Confirm free slot",
+        r.fee ? "Book with test credits" : "Confirm free slot",
         r.id,
       ),
   );
@@ -934,9 +935,9 @@ function finances() {
   return (
     head(
       "Finance",
-      "Verify each reference and amount in your bank before confirming.",
+      "Review test funding requests. Approval adds simulated credits only; no real money is transferred.",
     ) +
-    depositsUI(true) +
+    depositsUI(true) + archivedFunding() +
     grid(
       stat("Recorded ad revenue", money(gross), "radio") +
         stat("Creator credits", money(share), "users") +

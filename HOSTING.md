@@ -1,33 +1,15 @@
-# Invite-only server pilot
+# Storage and hosting notes
 
-Use this setup for a small group of testers on one Linux server. You need a domain pointing to that machine, Docker with Compose, and inbound ports 80 and 443. Leave port 3000 private. These steps create a new test database. All balances and payments are simulated. Use fictional data.
+Use README.md for the existing Render service. This release uses PostgreSQL when ARENA_STORAGE=postgres and DATABASE_URL is configured. It refuses to silently fall back to SQLite when PostgreSQL fails.
 
-1. Copy the extracted source folder to the server without any local databases or secrets. Enter the folder with compose.yaml.
-2. Create a separate preview password for invited testers. Run this command, then enter the preview password when prompted. Save the resulting hash.
+For a small beta, run one application instance. A separate, persistent database is essential on Render; an ordinary local SQLite file on an ephemeral free instance is not persistent. Ensure the PostgreSQL service itself remains provisioned and backed up.
 
-   ```sh
-   docker run --rm -it caddy:2-alpine caddy hash-password
-   ```
+## New installations only
+render.yaml provides a starter PostgreSQL-connected sandbox service configuration; supply an existing PostgreSQL internal URL and your own HTTPS origin. Do not apply a new Blueprint to migrate an existing service. compose.yaml provides a private, persistent SQLite Docker sandbox for a new self-hosted instance.
 
-3. Create a private .env beside compose.yaml. Replace all example values. Keep single quotes around the hash so dollar signs stay literal. Choose a long, unique owner password of at least 16 characters. Never share it with testers.
-
-   ```dotenv
-   ARENA_HOST=arena.example.org
-   OWNER_PASSWORD='replace-with-your-private-owner-password'
-   PILOT_HASH='paste-the-complete-hash-here'
-   ```
-
-4. Run the following commands from that folder.
-
-   ```sh
-   chmod 600 .env
-   docker compose config --quiet
-   docker compose up -d --build
-   docker compose ps
-   docker compose logs --tail 50 gateway arena
-   ```
-
-5. Visit your HTTPS domain. Enter preview and your separate tester password at the browser prompt. Open /admin and use owner with the initial owner password. Open /app in a separate browser profile and register test accounts. Confirm creator review and staff assignment before inviting others. The hosted database starts with only the owner. There are no sample logins.
-6. To stop, run docker compose stop. Keep the database volume. Back up the stopped database volume before upgrading. The initial password setting only applies to a new database. To recover owner access, stop the service and run docker compose run --rm arena node server.js --reset-owner, save the new password privately and restart with docker compose up -d.
-
-This build uses a single Node process with a SQLite record, memory sessions and polling. Restarting signs everyone out. Keep a single instance and test upload sizes, backups and restoration before wider use. See README.md for limits. The pilot keeps Google login and reminder delivery off unless those providers are separately configured. Do not publish an unrestricted money service with this build.
+## One-time migration of surviving SQLite backup to PostgreSQL
+Stop writes to the old service and download the owner backup. Keep it private. Use Node.js 24+, npm ci, and a private local .env.import file containing DATABASE_URL for your empty PostgreSQL database. Make sure the backup environment matches your intended scope. For example:
+```
+node --env-file=.env.import import-postgres.cjs backup.sqlite sandbox
+```
+The import refuses a nonempty destination or a mismatched scope; don't bypass it. If the target contains accounts, leave them intact and consult a database migration specialist. The tool does not merge databases. Next configure the web service with the same URL/scope and require an existing DB. Test login and compare account counts. Only after validation resume traffic. Never commit the backup or connection URL. Old data already lost from an ephemeral disk cannot be reconstructed by this upgrade.

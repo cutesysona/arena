@@ -1,17 +1,16 @@
 {
   "name": "arenapass",
   "private": true,
-  "version": "5.4.0",
+  "version": "5.5.0",
   "scripts": {
     "start": "node server.js",
     "dev": "node server.js",
-    "test": "node test-community.cjs && node test.cjs && node test-modules.cjs && node test-startup.cjs && node test-streak.cjs && node test-hosted.cjs && node test-services.cjs && node test-checkout.cjs && node test-guard.cjs && node test-production.cjs && node test-paytm-response.cjs && node test-public-beta.cjs"
+    "test": "node test-community.cjs && node test.cjs && node test-modules.cjs && node test-startup.cjs && node test-streak.cjs && node test-hosted.cjs && node test-services.cjs && node test-guard.cjs && node test-production.cjs && node test-public-beta.cjs && node test-manual-funding.cjs"
   },
   "engines": {
     "node": ">=24"
   },
   "dependencies": {
-    "paytmchecksum": "1.5.1",
     "pg": "8.16.3"
   }
 }

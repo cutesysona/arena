@@ -5,9 +5,9 @@ function walletPage() {
   const f = data.finance,
     w = f.wallet;
   return (
-    head("Payments", "Support a verified channel or check your withdrawals.") +
+    head("Payments", "Request test funds, check owner approval and view your activity.") +
     supportUI() +
-    '<div class="walletHero"><div><p>Account balance</p><b>' +
+    '<div class="walletHero"><div><p>Recorded earnings · withdrawals paused</p><b>' +
     rupees(w.available) +
     "</b><small>₹" +
     w.minimum +

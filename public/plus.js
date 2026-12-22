@@ -1,4 +1,4 @@
-document.documentElement.dataset.mode = localStorage.apMode50 || "dark";
+document.documentElement.dataset.mode = localStorage.apMode55 === "light" ? "light" : "dark";
 async function squarePhoto(file) {
   if (!/image\/(png|jpeg|webp)$/.test(file.type) || file.size > 6000000)
     throw Error("Choose a JPG, PNG or WebP under 6 MB");
@@ -41,9 +41,8 @@ document.addEventListener("change", async (e) => {
 function supportForms(c) {
   if (c.demonetized) return tag("Support paused");
   const v = data.streams.find((x) => x.host === c.id);
-  const method = data.paytm && ["member", "creator"].includes(me.role)
-    ? sel("Pay with", "payWith", ["Paytm", "Support balance"])
-    : hint("Checkout unavailable. You can use existing support funds.");
+  if (!data.manualPayments) return hint("Real payments are disabled.");
+  const method = hint("Uses owner-approved test credits. No real money.");
   return (
     '<div class="support46"><small>ArenaPass support · ' +
     money(data.supportFunds) +
@@ -74,92 +73,58 @@ function supportForms(c) {
   );
 }
 function depositsUI(owner) {
+  const requests = data.testRequests || [];
+  const pending = requests.filter(d => d.status === "Pending");
+  const rows = [...pending, ...requests.filter(d => d.status !== "Pending")];
   return panel(
-    owner ? "Incoming transfers" : "Funding history",
-    data.deposits
-      .map((d) =>
-        line(
-          money(d.amount) + " · " + E(person(d.user).name),
-          E(d.ref) + " · " + date(d.time),
-          owner && d.status === "Pending"
-            ? btn(
-                "Confirm",
-                "fundDecision",
-                d.id + ":Confirmed",
-                "btn primary",
-              ) + btn("Reject", "fundDecision", d.id + ":Rejected")
-            : tag(d.status),
-        ),
-      )
-      .join("") || empty("No transfers yet"),
+    owner ? "Test funding requests · " + pending.length + " pending" : "My funding requests",
+    rows.map(d => '<div class="line fundingRow"><div><b>' + money(d.amount) +
+      (owner ? " · " + E(person(d.user).name) : " · Test credits") + '</b><small>' +
+      E(d.id) + " · " + date(d.time) + '</small>' +
+      (d.note ? '<p>' + E(d.note) + '</p>' : '') +
+      (d.reviewed ? '<small>Reviewed ' + date(d.reviewed) + '</small>' : '') +
+      '</div><div class="fundActions">' + stateTag(d.status) +
+      (owner && data.manualPayments && d.status === "Pending" ?
+        btn("Approve", "fundDecision", d.id + ":Approved", "btn primary") +
+        btn("Reject", "fundDecision", d.id + ":Rejected") : "") +
+      '</div></div>').join("") || empty("No test funding requests yet."),
   );
 }
+function archivedFunding() {
+  const old = [...(data.deposits || []), ...(data.orders || [])];
+  if (!old.length && !data.archivedSupportFunds) return "";
+  return panel("Previous payment records · read only",
+    (data.archivedSupportFunds ? hint(money(data.archivedSupportFunds) + " previous support balance is retained separately. It is not included in test credits.") : "") +
+    old.map(d => line(money(d.amount), E(d.id) + " · " + date(d.time), stateTag(d.status))).join(""));
+}
 function supportUI() {
+  const eligible = data.manualPayments && ["member","creator"].includes(me.role);
+  const hasPending = (data.testRequests || []).some(d => d.user === me.id && d.status === "Pending");
   return (
     grid(
       panel(
-        "Support balance · " + money(data.supportFunds),
-        "<p>Use for ArenaPass memberships and Superchats only. Separate from withdrawable earnings.</p><details open><summary>Add funds</summary>" +
-          (data.paytm && ["member", "creator"].includes(me.role)
-            ? hint(
-                data.paytm === "production"
-                  ? "Pay securely on Paytm. Return here to check your payment status."
-                  : "Test checkout only. Use Paytm staging credentials.",
-              ) +
-              form(
-                "topup",
-                field(
-                  "Amount · ₹",
-                  "amount",
-                  "",
-                  "number",
-                  'required min="1" max="10000" step="1"',
-                ),
-                "Continue to Paytm",
-              ) +
-              btn("Payment status", "showOrders")
-            : hint(
-                data.publicTest
-                  ? "Public beta: Paytm checkout is disabled. No real money can be added."
-                  : data.paytm
-                  ? "Use a player or creator account to add funds."
-                  : (me.role === "owner" && data.paymentDiagnostic ? E(data.paymentDiagnostic) : "Checkout is currently unavailable. No payment was taken."),
-              )) +
-          "</details>",
+        "Test support balance",
+        '<div class="testBalance"><div><small>AVAILABLE TEST CREDITS</small><b>' + money(data.testFunds) + '</b></div>' + tag("Simulation") + '</div>' +
+        hint("No real payment or UPI transfer. Test credits are not withdrawable.") +
+        (eligible ? (hasPending ?
+          line("Request awaiting approval", "The owner must review your current request.", stateTag("Pending")) :
+          form("fundRequest",
+            field("Amount · ₹ (test)", "amount", "", "number", 'required min="1" max="10000" step="1"') +
+            field("Note (optional)", "note", "", "text", 'maxlength="160" placeholder="e.g. Testing a tournament slot"'),
+            "Request test funds")) :
+          hint(data.manualPayments ? "Sign in with a player or creator account to request test funds." : "Real payments are disabled.")) +
+        btn("Refresh status", "refreshFunding", "", "btn full"),
       ) +
-        panel(
-          "Membership & Superchat",
-          data.people
-            .filter(
-              (x) =>
-                x.id !== me.id &&
-                ["creator", "owner"].includes(x.role) &&
-                !x.sample &&
-                !x.demonetized,
-            )
-            .map((c) =>
-              line(E(c.name), "Verified channel", membershipButton(c.id)),
-            )
-            .join("") || empty("No other verified channels yet"),
-        ),
-      "two",
+      panel("Membership & Superchat",
+        hint("Use approved test credits for test memberships, Superchats and eligible test tournament slots.") +
+        (data.people.filter(x => x.id !== me.id && ["creator","owner"].includes(x.role) && !x.sample && !x.demonetized)
+          .map(c => line(E(c.name), "Verified channel", membershipButton(c.id))).join("") ||
+        empty("No verified channels available.")),
+      ), "two"
     ) +
-    panel(
-      "Paytm payment history",
-      data.orders
-        .filter((x) => x.user === me.id)
-        .map((x) =>
-          line(
-            money(x.amount),
-            E(x.product) + " · " + E(x.id) + " · " + date(x.time),
-            x.status === "Pending"
-              ? btn("Verify payment", "checkOrder", x.id)
-              : tag(x.status),
-          ),
-        )
-        .join("") || empty("No Paytm orders yet."),
-    ) +
-    (data.deposits.length ? depositsUI(false) : "") +
-    section("Withdrawals", "wallet")
+    depositsUI(false) +
+    panel("Test credit activity",
+      (data.testFundingLedger || []).map(d => line(E(d.reason), date(d.time), tag((d.delta > 0 ? "+" : "−") + money(Math.abs(d.delta))))).join("") || empty("No test credit activity yet.")
+    ) + archivedFunding() + section("Withdrawals", "wallet")
   );
 }

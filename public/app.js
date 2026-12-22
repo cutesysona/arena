@@ -219,22 +219,6 @@ async function api(action = "state", fields = {}, scope = scopeFor(view)) {
   }
   const result = await r.json();
   if (result.error) throw Error(result.error);
-  if (result.checkout) {
-    const f = document.createElement("form");
-    f.method = "POST";
-    sessionStorage.apPayment = result.checkout.fields.orderId;
-    f.action = result.checkout.url;
-    for (const [name, value] of Object.entries(result.checkout.fields)) {
-      const el = document.createElement("input");
-      el.type = "hidden";
-      el.name = name;
-      el.value = value;
-      f.append(el);
-    }
-    document.body.append(f);
-    f.submit();
-    return new Promise(() => {});
-  }
   data = result;
   me = data.me;
 }
@@ -298,7 +282,7 @@ function auth(register = false, owner = false) {
       ? ""
       : `<br>${btn(register ? "Already registered? Sign in" : "Don’t have an account? Create account", register ? "login" : "register", "", "plain")}`);
   if (owner)
-    app.innerHTML = `<div class="login">${logo}${panel("Owner sign in", "<p>Private access for ArenaPass administrators.</p>" + html)}<p class="release-note">ArenaPass · v5.4.0</p></div>`;
+    app.innerHTML = `<div class="login">${logo}<button class="circle authTheme" type="button" aria-label="Switch light or dark theme" data-a="lights">◐</button>${panel("Owner sign in", "<p>Private access for ArenaPass administrators.</p>" + html)}<p class="release-note">ArenaPass · v5.5.0</p></div>`;
   else pop(register ? "Join ArenaPass" : "Welcome back", html);
 }
 async function workspace(v) {
@@ -436,7 +420,7 @@ function render() {
  ${data.streak ? go(rupees(data.finance.wallet.available), "Withdrawals", "creditChip") + btn("🔥 " + data.streak.count, "streakInfo", "", "dailyChip") : ""}
  ${btn("", "bell", "", "circle " + (unread() ? "unread" : ""), "bell")}
  ${me ? btn(avatar(me) + "<span>" + E(me.name) + "</span>" + i("chevron-down"), "account", "", "profile row") : btn("Sign in", "login", "", "btn primary", "user")}</header>
- <main><div class="content">${data.publicTest ? hint("Public beta · Test accounts and balances only. Payments and withdrawals disabled. Do not use real payment details.") : data.tournamentTest ? hint("Paytm sandbox · Test payments only. No real money.") : ""}<div id="streakSlot" aria-live="polite"></div><div id="body"></div><footer class="between wrap">ArenaPass · v5.4.0 ${view === "public" ? go("Contact support", "Contact", "plain") : btn("Back to website", "public", "", "plain")}</footer></div></main>`;
+ <main><div class="content">${data.manualPayments ? hint("Sandbox · Owner-approved test credits only. No real payments or withdrawals.") : ""}<div id="streakSlot" aria-live="polite"></div><div id="body"></div><footer class="between wrap">ArenaPass · v5.5.0 ${view === "public" ? go("Contact support", "Contact", "plain") : btn("Back to website", "public", "", "plain")}</footer></div></main>`;
   body();
   if (tab === "Home" && view === "public") setTimeout(homeCampaign, 250);
   if (tab === "YouTube" && !ytLoaded && !ytBusy) loadYT();
@@ -454,13 +438,6 @@ function body() {
           E(me.email) +
             " · Check your inbox and Spam folder for the verification code.",
           btn("Enter code", "emailBox", "", "btn soft"),
-        )
-      : "") +
-    (data.stage && me && view !== "staff"
-      ? line(
-          "Paytm orders",
-          data.orders.filter((o) => o.status === "Pending").length + " pending",
-          btn("Check payments", "showOrders"),
         )
       : "") +
     (q ? searchPage() : page());
@@ -486,28 +463,6 @@ function emailBox() {
         "Verify email",
       ) +
       btn("Resend code", "sendCode", "", "plain"),
-  );
-}
-function showOrders() {
-  pop(
-    "Paytm · Payment history",
-    data.orders
-      .map((x) =>
-        line(
-          E(x.product) + " · " + money(x.amount),
-          E(x.id) +
-            " · " +
-            E(x.status) +
-            "<br>" +
-            E(x.tx || "") +
-            " " +
-            E(x.reason || ""),
-          x.status === "Pending" && x.user === me.id
-            ? btn("Verify", "checkOrder", x.id)
-            : "",
-        ),
-      )
-      .join("") || empty("No payment orders yet"),
   );
 }
 function hero() {
@@ -997,7 +952,7 @@ function management() {
           create(),
         ) +
         (owner && data.system
-          ? `<section class="server49"><div><b>Paytm</b><small>${E(data.system.gateway)}</small></div><div><b>Account storage</b><small>${E(data.system.path)} · ${data.system.protectedDB ? "Startup guard on" : "Startup guard off"}</small><small>${data.system.storage === "postgres" ? "Saved to PostgreSQL. Download backups regularly." : "Check the persistent disk mount in Render."}</small></div>${btn("Back up accounts", "backupDB")}</section>`
+          ? `<section class="server49"><div><b>Manual funding</b><small>${E(data.system.gateway)}</small>${go("Review requests (" + (data.testRequests || []).filter(x => x.status === "Pending").length + ")", "Finance", "btn soft")}</div><div><b>Account storage</b><small>${E(data.system.path)} · ${data.system.protectedDB ? "Startup guard on" : "Startup guard off"}</small><small>${data.system.storage === "postgres" ? "Saved to PostgreSQL. Download backups regularly." : "Check the persistent disk mount in Render."}</small></div>${btn("Back up accounts", "backupDB")}</section>`
           : "") +
         (owner && !channel
           ? `<div class="hint between wrap">Connect your YouTube channel to make public uploads available.${go("Link channel", "Channel & links", "btn primary", "youtube")}</div><br>`
@@ -1286,7 +1241,7 @@ function createRoom() {
         ) +
         hint(
           data.tournamentTest
-            ? "Test event only. Paytm staging uses no real money."
+            ? "Test event only. Players book with approved test credits. No real money."
             : "Your event will be published publicly. Paid registration is not open until an approved e-sports payment flow is available. No money will be collected.",
         ) +
         "</div>" +
@@ -1440,12 +1395,12 @@ document.addEventListener("submit", async (e) => {
     }
     if (
       ["membership", "tip"].includes(act) &&
-      !confirm(b.payWith === "Paytm" ? "Continue to Paytm for ₹" + b.amount + "?" : "Spend ₹" + b.amount + " from support funds?")
+      !confirm("Spend ₹" + b.amount + " in test credits? No real payment.")
     )
       return;
     await api(act, b);
-    if (a === "deposit")
-      return done("Reference sent to owner for verification");
+    if (a === "fundRequest")
+      return done("Request submitted. Waiting for owner approval.");
     if (a === "membership" || a === "tip") {
       if (watch && $(".comments")) {
         refreshChat();
@@ -1576,17 +1531,18 @@ document.addEventListener("click", async (e) => {
   try {
     switch (a) {
       case "lights":
-        localStorage.apMode50 = document.documentElement.dataset.mode =
+        localStorage.apMode55 = document.documentElement.dataset.mode =
           document.documentElement.dataset.mode === "dark" ? "light" : "dark";
         return;
       case "fundDecision":
         if (
           confirm(
-            "Confirm this decision? Approve only after matching the UTR, amount and sender in your bank.",
+            "Confirm this test funding decision? Approval adds simulated credits only, not real money.",
           )
         ) {
           const [id, status] = k.split(":");
-          await api("depositReview", { id, status });
+          await api("fundReview", { id, status });
+          toast(status === "Approved" ? "Test credits approved" : "Request rejected");
           render();
         }
         return;
@@ -1915,12 +1871,10 @@ document.addEventListener("click", async (e) => {
       case "sendCode":
         await api("sendCode");
         return toast("Check your inbox and Spam folder");
-      case "checkOrder":
-        await api("checkOrder", { order: k });
+      case "refreshFunding":
+        await api();
         render();
-        return showOrders();
-      case "showOrders":
-        return showOrders();
+        return toast("Funding status refreshed");
       case "streakMail":
         await api("streakMail", { enabled: !me.streakMail });
         return done(
@@ -1982,22 +1936,6 @@ async function start() {
   } else if (location.pathname === "/")
     history.replaceState(null, "", "/app" + location.search);
   render();
-  if (location.search.includes("orders=1") && me) {
-    const order = sessionStorage.apPayment;
-    if (
-      order &&
-      data.orders.some((o) => o.id === order && o.status === "Pending")
-    ) {
-      try {
-        await api("checkOrder", { order });
-        sessionStorage.removeItem("apPayment");
-        render();
-      } catch (err) {
-        toast(err.message);
-      }
-    }
-    showOrders();
-  }
   if (location.pathname.startsWith("/channel/")) {
     const id = location.pathname.split("/")[2];
     if (person(id).id)
@@ -2058,6 +1996,9 @@ async function start() {
           data.users,
           data.people,
           data.finance,
+          data.testRequests,
+          data.testFundingLedger,
+          data.testFunds,
         ]);
       const old = stateKey();
       const last = data.notices.length,
