@@ -2562,3 +2562,8 @@ form[data-act="playerInfo"] .apMember input{padding-inline:10px}
  .audioPref{margin:8px 0}
 }
 .prizeCard{background:linear-gradient(115deg,#242052,#124540);color:#fff;padding:20px;border-radius:16px;border:1px solid #48c8aa;margin:12px 0}.prizeCard strong{font-size:1.2rem;color:#ffdf82}.prizeCard p,.prizeCard small{color:#f5ffff}
+#signupError:empty{display:none}
+#signupError{display:grid;gap:10px;padding:14px;border-radius:12px;background:#fff1f2;color:#ac102a;border:1px solid #e8546c;font-size:15px;font-weight:700;line-height:1.45;scroll-margin:18px}
+[data-mode="dark"] #signupError{background:#351620;color:#ffa6b1;border-color:#db526b}
+#signupError:focus{outline:2px solid currentColor;outline-offset:2px}
+.recoveryLinks{margin-top:18px;justify-content:space-between;flex-wrap:wrap} [data-act="login"] [data-a="forgot"]{justify-self:end;padding:6px 0}

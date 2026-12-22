@@ -221,15 +221,49 @@ async function api(action = "state", fields = {}, scope = scopeFor(view)) {
     return;
   }
   const result = await r.json();
-  if (result.error) throw Error(result.error);
+  if (result.error) throw Object.assign(Error(result.error), {signupCode:result.signupCode});
+  if (["requestReset","finishReset"].includes(action)) return result;
   data = result;
   me = data.me;
   syncLiveAlerts(data);
 }
 function error(e) {
+  const box = modal.open && modal.querySelector("#signupError");
+  if (box) {
+    box.textContent = e.message;
+    if (e.signupCode === "EMAIL_EXISTS") {
+      const login = document.createElement("button");
+      login.type = "button";
+      login.className = "btn primary";
+      login.textContent = "Log in";
+      login.dataset.a = "login";
+      box.append(login);
+    }
+    box.focus({preventScroll:true});
+    box.scrollIntoView({block:"center"});
+    return;
+  }
   const target = modal.open ? $("#modal .error") : $(".login .error");
   if (target) target.textContent = e.message;
   else toast(e.message);
+}
+document.addEventListener("input", event => {
+  if (event.target.form?.querySelector("#signupError"))
+    event.target.form.querySelector("#signupError")?.replaceChildren();
+});
+function resetDialog(email="",sent=false){
+  const pwd='required minlength="12" maxlength="128" autocomplete="new-password"';
+  const emailField=field("Account email","email",email,"email",'required maxlength="120" autocomplete="email"'+(sent?' readonly':''));
+  pop(sent?"Check your email":"Forgot password?",
+    form(sent?"finishReset":"requestReset",
+      hint(sent?"If this email belongs to a player or creator, look for an 8-digit code in your inbox or spam folder. It expires in 10 minutes.":"Enter your ArenaPass email to get a password reset code.")+
+      emailField+(sent?
+        field("Email code","code","","text",'required pattern="[0-9]{8}" inputmode="numeric" maxlength="8" autocomplete="one-time-code"')+
+        field("New password · 12+ characters","password","","password",pwd)+
+        field("Confirm new password","confirm","","password",pwd):"")+
+      '<div id="signupError" role="alert" tabindex="-1"></div>',
+      sent?"Reset password":"Send reset code")+
+    '<div class="controls recoveryLinks">'+(sent?btn("Change email or resend","forgot","","plain"):"")+btn("Back to login","login","","plain")+'</div>');
 }
 function auth(register = false, owner = false) {
   const html =
@@ -278,15 +312,15 @@ function auth(register = false, owner = false) {
               "reminders",
               "Email me if my streak is at risk after 7 days",
               false,
-            )
-          : ""),
+            ) + '<div id="signupError" role="alert" tabindex="-1"></div>'
+          : owner ? "" : btn("Forgot password?","forgot","","plain")+'<div id="signupError" role="alert" tabindex="-1"></div>'),
       register ? "Create account" : owner ? "Access dashboard" : "Sign in",
     ) +
     (owner
       ? ""
-      : `<br>${btn(register ? "Already registered? Sign in" : "Don’t have an account? Create account", register ? "login" : "register", "", "plain")}`);
+      : `<br>${btn(register ? "Already registered? Sign in" : "New here? Create a new account", register ? "login" : "register", "", "plain")}`);
   if (owner)
-    app.innerHTML = `<div class="login">${logo}<button class="circle authTheme" type="button" aria-label="Switch light or dark theme" data-a="lights">◐</button>${panel("Owner sign in", "<p>Private access for ArenaPass administrators.</p>" + html)}<p class="release-note">ArenaPass · v5.8.0</p></div>`;
+    app.innerHTML = `<div class="login">${logo}<button class="circle authTheme" type="button" aria-label="Switch light or dark theme" data-a="lights">◐</button>${panel("Owner sign in", "<p>Private access for ArenaPass administrators.</p>" + html)}<p class="release-note">ArenaPass · v5.9.0</p></div>`;
   else pop(register ? "Join ArenaPass" : "Welcome back", html);
 }
 async function workspace(v) {
@@ -425,7 +459,7 @@ function render() {
  ${data.streak ? go(rupees(data.finance.wallet.available), "Withdrawals", "creditChip") + btn("🔥 " + data.streak.count, "streakInfo", "", "dailyChip") : ""}
  ${btn("", "bell", "", "circle " + (unread() ? "unread" : ""), "bell")}
  ${me ? btn(avatar(me) + "<span>" + E(me.name) + "</span>" + i("chevron-down"), "account", "", "profile row") : btn("Sign in", "login", "", "btn primary", "user")}</header>
- <main><div class="content">${data.manualPayments ? hint("Sandbox · Owner-approved test credits only. No real payments or withdrawals.") : ""}<div id="streakSlot" aria-live="polite"></div><div id="body"></div><footer class="between wrap">ArenaPass · v5.8.0 ${view === "public" ? go("Contact support", "Contact", "plain") : btn("Back to website", "public", "", "plain")}</footer></div></main>${view==="public"||view==="creator"?helpLauncher():""}`;
+ <main><div class="content">${data.manualPayments ? hint("Sandbox · Owner-approved test credits only. No real payments or withdrawals.") : ""}<div id="streakSlot" aria-live="polite"></div><div id="body"></div><footer class="between wrap">ArenaPass · v5.9.0 ${view === "public" ? go("Contact support", "Contact", "plain") : btn("Back to website", "public", "", "plain")}</footer></div></main>${view==="public"||view==="creator"?helpLauncher():""}`;
   body();
   if (tab === "Home" && view === "public") setTimeout(homeCampaign, 250);
   if (tab === "YouTube" && !ytLoaded && !ytBusy) loadYT();
@@ -1403,6 +1437,15 @@ document.addEventListener("submit", async (e) => {
       !confirm("Spend ₹" + b.amount + " in test credits? No real payment.")
     )
       return;
+    if (a === "requestReset" || a === "finishReset") {
+      await api(a,b,"app");
+      if(!f.isConnected)return;
+      if(a==="requestReset")return resetDialog(b.email,true);
+      auth();
+      modal.querySelector('[name=email]').value=b.email;
+      modal.querySelector("form").insertAdjacentHTML("afterbegin",hint("Password changed. Sign in with your new password."));
+      return;
+    }
     await api(act, b);
     if (a === "fundRequest")
       return done("Request submitted. Waiting for owner approval.");
@@ -1596,9 +1639,23 @@ document.addEventListener("click", async (e) => {
           body();
         return;
       }
-      case "login":
-      case "register":
-        return auth(a === "register");
+      case "forgot":
+        return resetDialog(modal.querySelector('input[name="email"]')?.value.trim() || "");
+      case "login": {
+        const email = modal.querySelector('input[name="email"]')?.value.trim();
+        auth();
+        if (email) {
+          modal.querySelector('input[name="email"]').value = email;
+          modal.querySelector('input[name="password"]').focus();
+        }
+        return;
+      }
+      case "register": {
+        const email=modal.querySelector('form[data-act="login"] input[name=email]')?.value.trim();
+        auth(true);
+        if(email)modal.querySelector('input[name=email]').value=email;
+        return;
+      }
       case "logout":
         await api("logout");
         return workspace("public");
