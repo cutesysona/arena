@@ -37,7 +37,7 @@ fs.writeFileSync(
 const fs=require("fs");
 global.fetch=async(url,opts)=>{
  const q=JSON.parse(opts.body);
- if(url.includes("resend.com")){if(!q.attachments?.[0].content||!q.html.includes("cid:arena-logo"))throw Error("missing logo");fs.writeFileSync("mail",q.text);return {ok:true}}
+ if(url.includes("resend.com")){if(!q.subject.includes("Reset") && !q.attachments?.[0].content||(!q.subject.includes("Reset") && !q.html.includes("cid:arena-logo")))throw Error("missing logo");fs.writeFileSync("mail",q.text);return {ok:true}}
  throw Error("Unexpected external network request");
 }
 
@@ -109,6 +109,22 @@ child.stdout.on("data", async (d) => {
     await api("topup", { amount: -1 }, 400);
     await api("topup", {amount:200},400);
     await api("checkOrder", {order:"broken"},400);
+    const email="test@fake.test", password="ExampleChanged59!";
+    const savedCookie=cookie;
+    cookie="";
+    await api("requestReset",{email:"missing@fake.test"});
+    await api("requestReset",{email});
+    await api("requestReset",{email},400);
+    const reset={email,password,confirm:password,code:fs.readFileSync(path.join(dir,"mail"),"utf8").match(/[0-9]{8}/)[0]};
+    await api("finishReset",{...reset,code:"00000000"},400);
+    await api("finishReset",{...reset,confirm:"bad"},400);
+    await api("finishReset",reset);
+    await api("finishReset",reset,400);
+    cookie=savedCookie;
+    assert(!(await api("state")).me);
+    await api("login",{email,password:"TestExample1"},400);
+    assert.equal((await api("login",{email,password})).me.id,result.me.id);
+    console.log("PASS reset, wrong code, confirmation, replay, session revocation and new login");
     console.log("PASS staff split, mock Resend email logo, OTP verification and disabled external checkout");
   } finally {
     child.kill();

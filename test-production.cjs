@@ -36,7 +36,7 @@ async function run(){
  let api=await boot();
  await api("o","app","login",{email:"owner",password:oldPassword});
  let state=await api("o","admin","state");
- assert.equal(state.release,"5.8.0");
+ assert.equal(state.release,"5.9.0");
  assert.equal(state.paytm,null);
  assert.equal(state.manualPayments,false);
  const profile={email:"member@example.test",name:"Saved member",password:"MemberTestPass50",confirm:"MemberTestPass50",mobile:"9000000000"};

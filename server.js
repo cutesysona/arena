@@ -552,7 +552,7 @@ function snapshot(u, scope) {
         : [],
     supportFunds: manualPayments && u ? Manual.balance(s, u.id) : 0,
     archivedSupportFunds: u?.funds || 0,
-    release: "5.8.0",
+    release: "5.9.0",
     system: own
       ? {
           path: dbPath,
@@ -670,9 +670,10 @@ function act(b, u, session, res, state = currentState()) {
         "Enter a 10-digit Indian mobile number",
       );
       check(
-        !account && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && pw.length >= 8,
-        "Use an unused email and at least 8 password characters.",
+        /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && pw.length >= 8,
+        "Enter a valid email and at least 8 password characters.",
       );
+      if (account) throw Object.assign(new Error("You already have an account. Please log in."), {signupCode:"EMAIL_EXISTS"});
       const input = str("ref", 50, true);
       const matching = s.users.filter(
         (x) =>
@@ -718,7 +719,7 @@ function act(b, u, session, res, state = currentState()) {
             Buffer.from(account.key),
             Buffer.from(hash(pw, account.key.split(":")[0])),
           ),
-        "Incorrect ID or password. New here? Please create an account.",
+        "Incorrect email or password. New here? Please create a new account.",
       );
       attempts.delete(email);
     }
@@ -1400,6 +1401,28 @@ const server = http.createServer(async (req, res) => {
       res.setHeader("Content-Type", "application/json");
       res.end(JSON.stringify(x));
     };
+    if (["requestReset","finishReset"].includes(b.action)) {
+      const email=String(b.email||"").trim().toLowerCase();
+      check(email.length<=120 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email),"Enter a valid email address.");
+      const account=s.users.find(x=>x.email===email && !x.disabled && ["member","creator"].includes(x.role));
+      if(b.action==="requestReset"){
+        Mail.requestReset(email,account);
+        return json({ok:true});
+      }
+      const password=typeof b.password==="string"?b.password.trim():"";
+      check(password.length>=12 && password.length<=128 && password===b.confirm,"Passwords must match and contain 12 to 128 characters.");
+      check(Mail.consumeReset(email,account,b.code),"Invalid or expired code. Check your email or request a new code.");
+      const before=JSON.stringify(s);
+      try{
+        account.key=hash(password);
+        account.emailVerified=true;
+        delete account.mailChallenge;
+        await save();
+      }catch(e){s=JSON.parse(before);throw e}
+      for(const [key,session] of sessions)if(session.user===account.id)sessions.delete(key);
+      attempts.delete(email);
+      return json({ok:true});
+    }
     if (b.action === "backup") {
       check(
         scope === "admin" &&
@@ -1500,7 +1523,7 @@ const server = http.createServer(async (req, res) => {
     });
   } catch (e) {
     res.writeHead(400, { "Content-Type": "application/json" });
-    res.end(JSON.stringify({ error: e.message }));
+    res.end(JSON.stringify({ error: e.message, signupCode:e.signupCode }));
   }
 });
 // Use the next free port automatically when running with the default settings.

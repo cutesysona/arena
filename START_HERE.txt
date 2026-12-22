@@ -1,4 +1,4 @@
-ARENAPASS 5.8.0 — TOURNAMENT PRIZE VERIFICATION
+ARENAPASS 5.9.0 — ACCOUNT RECOVERY
 See VOICE_HELP.md for the new features and optional AI server settings.
 1. BACK UP the existing account database from your current owner dashboard.
 2. Read README.md before updating Render. Keep the same database URL and sandbox scope.
@@ -17,7 +17,7 @@ See VOICE_HELP.md for the new features and optional AI server settings.
    ARENA_STORAGE=postgres, the SAME existing DATABASE_URL.
    Existing DB: ARENA_REQUIRE_EXISTING_DB=1.
    Keep your email/Google settings. No Paytm key is needed.
-9. Deploy latest commit. Verify "ArenaPass 5.8.0" and "existing accounts loaded".
+9. Deploy latest commit. Verify "ArenaPass 5.9.0" and "existing accounts loaded".
 10. /app → Payments → Request test funds.
     /admin → Finance or Review requests → Approve/Reject.
     /app → Refresh status → approved test credits.
