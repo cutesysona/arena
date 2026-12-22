@@ -177,6 +177,13 @@ async function main() {
   await app("m", "join", {id: announced.id, slot: 1, uid: "123", gameId: "Player", mobile: "on", method: "Wallet"}, 400);
   await call("o", "admin", "manage", {id: announced.id, status:"Live", secret:""});
   assert.equal((await app("m", "state")).rooms.find(r=>r.id===announced.id).status, "Live");
+  await call("o","admin","manage",{id:announced.id,status:"Live"});
+  for (const actor of ["guest","m","o"]) {
+    const notices=(await app(actor,"state")).notices.filter(x=>x.tournamentLive&&x.room===announced.id);
+    assert.equal(notices.length,1);
+    assert.equal(notices[0].to,null);
+    assert.equal(notices[0].message,"Published cup is live!");
+  }
   // Manual split room credentials are independent from match status and never public.
   const free = {...draft, title:"Manual room", entry:"Free", fee:0, startIn:20};
   delete free.date;

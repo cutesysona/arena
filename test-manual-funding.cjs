@@ -68,6 +68,23 @@ async function run(){
  st=await p("app","state");assert.equal(st.me.id,uid);assert.equal(st.testFunds,141);assert.equal(st.testRequests.length,3);assert.equal(st.testRequests.find(x=>x.id===r3.id).status,"Pending");
  await owner("admin","fundReview",{id:r3.id,status:"Approved"});
  assert.equal((await p("app","state")).testFunds,161);
+ const cup=(await owner("admin","create",{...event,title:"Prize Cup",startIn:30})).rooms[0].id;
+ const img="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+ await p("app","join",{...join,id:cup});
+ await owner("admin","manage",{id:cup,status:"Completed"});
+ await p("app","proof",{id:cup,rank:1,kills:2,file:img});
+ assert.equal((await p("app","state")).testFunds,111);
+ await owner("admin","report",{id:cup,file:img,message:"Checked"});
+ await p("app","settle",{id:cup},403);
+ await owner("admin","settle",{id:cup});
+ await owner("admin","settle",{id:cup},400);
+ await stop();app=await boot("1");p=app.client();await signon(p,a);
+ st=await p("app","state");
+ assert.equal(st.testFunds,146);assert.equal(st.finance.wallet.available,0);
+ assert.equal(st.testFundingLedger.filter(x=>x.prizeRoom===cup).length,1);
+ assert.equal(st.rooms.find(x=>x.id===cup).registration.prize.paise,3500);
+ assert(st.notices.some(n=>n.prize && n.message.includes("Congratulations")));
+ console.log("PASS winner credit, authorization, duplicate prevention, congratulations and restart");
  await stop();
  // The same PostgreSQL database can store a separate production scope; no credit or booking can be created there.
  app=await boot("0",true);p=app.client();owner=app.client();await p("app","register",a);await ownerLogin(owner);

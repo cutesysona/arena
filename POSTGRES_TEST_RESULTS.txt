@@ -1,4 +1,4 @@
-ArenaPass 5.5.0 local validation
+ArenaPass 5.5.0 local validation (previous release)
 All npm test suites passed.
 Manual funding tests passed with disposable SQLite and an actual local PostgreSQL server:
 - Private request history, owner-only approval/rejection, replay protection.
@@ -7,3 +7,5 @@ Manual funding tests passed with disposable SQLite and an actual local PostgreSQ
 No live Render service or real merchant credentials were used.
 
 Chromium browser validation: default dark owner/player, request submission, owner approval, refreshed balance, light/dark preference persistence, mobile viewport.
+
+5.6.0: SQLite regression tests and browser checks for search, top-aligned playback layout, voice controls, support messages and uploads of Hindi help assets. Online model and microphone responses simulated in tests. PostgreSQL integration was previously tested on 5.5, unchanged storage module. No live Render or external YouTube/AI service tested.

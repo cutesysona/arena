@@ -381,7 +381,7 @@ function snapshot(u, scope) {
   const rooms = s.rooms.map((r) => {
     const manager = own || (creator && r.host === u.id),
       reg = r.players.find((x) => x.user === u?.id);
-    const { players, secret, report, roomId, roomPassword, roomReleasedAt, ...info } = r;
+    const { players, secret, report, prizeReviewer, roomId, roomPassword, roomReleasedAt, ...info } = r;
     const active = ["Open", "Live"].includes(r.status) && !r.announcementOnly;
     const unlocked =
       reg &&
@@ -403,7 +403,7 @@ function snapshot(u, scope) {
       alerts.push({
         message:
           r.title +
-          " · Upload your game screenshot, rank and kills in Past tournaments for prize review within 30 minutes of closing.",
+          " · Upload your game screenshot, in-game position and kills in Past tournaments for prize review within 30 minutes of closing.",
         room: r.id,
         time: r.finished + (now() >= r.finished + 900000 ? 900000 : 0),
       });
@@ -423,6 +423,7 @@ function snapshot(u, scope) {
           ? (s.roomMessages || []).filter((m) => m.room === r.id)
           : null,
       report: manager || worker ? report : undefined,
+      prizeReviewer: manager || worker ? prizeReviewer : undefined,
       slots: players.map((p) => p.slot),
       secret: (manager || unlocked) && r.roomAccessVersion !== 2 ? secret : null,
       roomId: r.roomAccessVersion === 2 && (manager || unlocked) ? roomId || "" : null,
@@ -497,6 +498,7 @@ function snapshot(u, scope) {
     native: fs
       .readdirSync("public/media")
       .filter((x) => /^([a-zA-Z0-9_-]+)\.mp4$/.test(x)),
+    cloudHelp: require("./lib/assistant").enabled(),
     youtubeConfigured: !!process.env.YOUTUBE_API_KEY,
     referrals: u
       ? s.users
@@ -550,7 +552,7 @@ function snapshot(u, scope) {
         : [],
     supportFunds: manualPayments && u ? Manual.balance(s, u.id) : 0,
     archivedSupportFunds: u?.funds || 0,
-    release: "5.5.0",
+    release: "5.8.0",
     system: own
       ? {
           path: dbPath,
@@ -1288,7 +1290,7 @@ const server = http.createServer(async (req, res) => {
           ? "/index.html"
           : path;
       if (
-        !/^\/(media\/)?[\w-]+\.(js|css|html|png|webp|jpg|ttf|woff2|mp4)$/.test(
+        !/^\/(media\/)?[\w-]+\.(js|css|html|png|webp|jpg|ttf|woff2|mp4|mp3)$/.test(
           file,
         ) ||
         !fs.existsSync("public" + file)
@@ -1299,7 +1301,7 @@ const server = http.createServer(async (req, res) => {
       res.setHeader(
         "Content-Type",
         {
-          mp4: "video/mp4",
+          mp4: "video/mp4", mp3: "audio/mpeg",
           js: "text/javascript",
           css: "text/css",
           html: "text/html",
@@ -1310,7 +1312,7 @@ const server = http.createServer(async (req, res) => {
           webp: "image/webp",
         }[file.split(".").pop()],
       );
-      if (file.endsWith(".mp4")) {
+      if (file.endsWith(".mp4") || file.endsWith(".mp3")) {
         const fileName = "public" + file,
           size = fs.statSync(fileName).size;
         res.setHeader("Accept-Ranges", "bytes");
@@ -1340,6 +1342,22 @@ const server = http.createServer(async (req, res) => {
           ? bytes.toString().replace("</head>", Ads.meta() + "</head>")
           : bytes,
       );
+    }
+    if (path === "/api/help") {
+      res.setHeader("Content-Type","application/json");
+      if (req.method!=="POST" || req.headers["content-type"]!=="application/json" ||
+          !(live?[origin]:[root,"http://localhost:"+port]).includes(req.headers.origin)){
+        res.writeHead(403);return res.end("{}");
+      }
+      const session=sessions.get(req.headers.cookie?.match(/(?:^|; )ap=([a-f0-9]+)/)?.[1]);
+      const current=session && now()-session.time<28800000 && s.users.find(x=>x.id===session.user&&!x.disabled);
+      if(!current){res.writeHead(401);return res.end("{}")}
+      let raw="";req.setEncoding("utf8");
+      for await(const part of req){raw+=part;if(raw.length>2500){res.writeHead(413);return res.end("{}")}}
+      try{
+        const answer=await require("./lib/assistant").answer(current,JSON.parse(raw));
+        return res.end(JSON.stringify({answer}));
+      }catch{return res.end("{}")}
     }
     check(
       /^\/api\/(app|creator|admin|staff)$/.test(path) &&
