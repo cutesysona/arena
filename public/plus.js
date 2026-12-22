@@ -39,6 +39,7 @@ document.addEventListener("change", async (e) => {
     }
 });
 function supportForms(c) {
+  if(data.freeLaunch)return tag("Membership & Superchat · Coming soon");
   if (c.demonetized) return tag("Support paused");
   const v = data.streams.find((x) => x.host === c.id);
   if (!data.manualPayments) return hint("Real payments are disabled.");

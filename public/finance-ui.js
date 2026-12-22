@@ -185,15 +185,15 @@ function pointsPage() {
     f.points.toLocaleString("en-IN") +
     " <small>PTS</small></b><small>" +
     f.tier +
-    " tier · 10 coins = ₹1 equivalent</small></div>" +
-    tag("Redemption paused") +
+    " tier · No cash value</small></div>" +
+    tag("Free launch") +
     "</div><br>" +
     grid(
       stat("Tier", f.tier, "award") +
         stat("Daily streak", streak + " days", "flame") +
-        stat("Redeemable", money(Math.floor(f.points / 100) * 10), "wallet"),
+        stat("Verified matches", data.rooms.filter(r=>r.registration?.played&&r.verified).length,"trophy"),
     ) +
-    meter("Coin redemption · 100 coins = ₹10", f.points, 100) +
+    meter("Coin goal · 20 first-place wins earn 1,000 coins", f.points, 1000) +
     streakDays() +
     inviteBox() +
     reminderSettings() +
@@ -203,7 +203,7 @@ function pointsPage() {
         "Daily check-in" + explain("daily"),
         line(
           "+10 coins" + explain("ten"),
-          "Once per calendar day" + explain("once",true),
+          "First login each day · IST" + explain("once",true),
           me.days?.includes(data.today)
             ? tag("Done")
             : paired(btn("Check in","checkin"),"check"),
@@ -233,11 +233,11 @@ function pointsPage() {
             ) +
             line(
               "+50 coins",
-              "First signup immediately, then 20 active days each. Max 10 per 30 days.",
+              "Once your friend logs in on 30 different days and plays 10 verified free matches.",
               btn("Copy link", "copy"),
             ) +
             data.referrals
-              .map((r) => line(E(r.name), r.days + "/20 days"))
+              .map((r) => line(E(r.name), r.days + "/30 days · "+r.matches+"/10 matches"+(r.credited?" · Credited":"")))
               .join(""),
         ),
     ) +

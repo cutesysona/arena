@@ -139,7 +139,7 @@ function roomDialog(r, manage = false) {
     talkBtn(r) +
     (!r.fee
       ? hint(
-          "Only a full room qualifies for the ₹5 winner reward. Free Fire Battle Royale needs 48 real players.",
+          "First place earns 50 coins after verification. The booking account receives the award. No screenshot needed.",
         )
       : "") +
     line(
@@ -200,12 +200,12 @@ function roomDialog(r, manage = false) {
     if (past && !r.fee) {
       html += line(
         "Free tournament",
-        E(r.review || "Waiting for winner screenshot"),
+        E(r.review || "Waiting for host results"),
         tag(r.winner ? "Awarded" : r.verified ? "Closed" : "Review"),
       );
       if (r.report)
         html +=
-          line(E(r.report.note), date(r.report.time)) +
+          line(E(r.report.note), date(r.report.time)+" · Attended slots "+r.players.filter(p=>r.report.attended?.includes(p.user)).map(p=>p.slot).join(", ")) +
           proofImage(r.report.file);
       if (
         !r.verified &&
@@ -230,8 +230,8 @@ function roomDialog(r, manage = false) {
               )
               .join("") +
             "</select></label>" +
-            fileInput(),
-          "Send winner screenshot",
+            ('<p>Mark all slots that played. Winner included automatically.</p>'+r.players.filter(x=>!x.dq).map(x=>'<label class="row"><input type="checkbox" name="attended" value="'+E(x.user)+'"> #'+x.slot+' · '+E(x.gameId)+'</label>').join("")),
+          "Submit result",
           r.id,
         );
       if (!r.verified && reviewer && r.report && r.review === "Pending")
@@ -253,7 +253,7 @@ function roomDialog(r, manage = false) {
       );
       if (r.report)
         html +=
-          line(E(r.report.note), date(r.report.time)) +
+          line(E(r.report.note), date(r.report.time)+" · Attended slots "+r.players.filter(p=>r.report.attended?.includes(p.user)).map(p=>p.slot).join(", ")) +
           proofImage(r.report.file);
       if (!r.verified && manager && Date.now() < r.finished + 86400000)
         html += form(
@@ -400,7 +400,7 @@ function roomDialog(r, manage = false) {
         "Send a private complaint about another team.",
         btn("Report gameplay", "complaint", r.id, "btn soft", "flag"),
       );
-    if (ended) html += go("Report a payment issue", "Contact", "btn");
+    if (ended) html += go("Contact support", "Contact", "btn");
   }
   pop(r.title, html);
   modal.dataset.openRoom = r.id;
@@ -619,7 +619,7 @@ function reviewPage() {
   return (
     head(
       "Match review",
-      "Review entries, inspect proof and request missing information.",
+      "Check attendance and winning slots. Request corrections before approval.",
     ) +
     choices(["All", "Active", "Pending", "Verified"]) +
     panel(
@@ -659,7 +659,7 @@ function supportPage() {
     (!admin ? '<button class="btn soft" data-helper="open">Ask AI · Hindi / English</button><br><br>' : "") +
     (!admin
       ? hint(
-          "Missing a prize? Include the match and slot number. Allow 24–48 hours for payment review.",
+          "Missing coins? Include the match name and slot number. No screenshot needed.",
         ) + whatsapp()
       : "") +
     choices(["Active", "Closed"]) +
@@ -1159,7 +1159,7 @@ function newPage() {
       return openPasses();
     case "Past tournaments":
       return (
-        head(tab, "Closed events and match evidence") +
+        head(tab, "Closed events and verified results") +
         grid(
           (view === "public" ? data.rooms : mine())
             .filter(closed)
@@ -1225,7 +1225,7 @@ async function extraClick(a, k, target) {
         b.reason = prompt("Reason for disqualification");
         if (!b.reason) return;
       }
-      if (!confirm(["settle","winner"].includes(act) ? "Confirm the winning slot and evidence? Approval credits rewards immediately and closes review." : "Confirm this action?")) return;
+      if (!confirm(["settle","winner"].includes(act) ? "Confirm the winning slot and attendance? Approval credits rewards immediately and closes review." : "Confirm this action?")) return;
       await api(act, b);
       if (act === "requestInfo") {
         render();
@@ -1484,24 +1484,7 @@ function workBoard() {
     hint(
       "Progress counts finished tasks out of assigned tasks. Online means connected within the past minute.",
     ) +
-    panel(
-      "Tournament staff credits · " +
-        money(data.staffPay.reduce((n, x) => n + x.paise, 0) / 100),
-      (owner
-        ? hint(
-            "5% of the owner’s tournament share after VIP and first-loss credits, split by completed staff checks. Ad revenue is excluded.",
-          )
-        : "") +
-        (data.staffPay
-          .map((x) =>
-            line(
-              E(x.title) + " · " + E(person(x.worker).name),
-              x.count + " checks · " + date(x.time),
-              tag(money(x.paise / 100)),
-            ),
-          )
-          .join("") || empty("Credits appear after settlement.")),
-    ) +
+    hint("Staff payments · Upcoming feature") +
     section("Assignments", "clipboard-list") +
     panel(
       "Work queue",

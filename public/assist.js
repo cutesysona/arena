@@ -85,11 +85,19 @@ function openHelp(){
  const account=me?.id||"guest";
  if(account!==supportUser){supportUser=account;chatLog=[]}
  const hi=language==="hi";
- pop("ArenaPass AI Help",'<div class="helper"><div class="between"><select id="helpLang" aria-label="Reply language"><option value="hi">Hindi / Hinglish</option><option value="en" '+(!hi?'selected':'')+'>English</option></select>'+explain("intro")+'</div><div class="chatLog" role="log">'+botLine({text:hi?"Namaste! Aapko kis cheez mein help chahiye? Hindi, Hinglish ya English mein poochhein.":"How can I help you with ArenaPass?"})+chatLog.map(botLine).join("")+'</div><div class="controls">'+["booking","funds","otp","earn","video"].map(k=>'<button type="button" class="btn soft" data-topic="'+k+'">'+E(helpTopics[k][0])+'</button>').join("")+'</div><div class="controls"><button class="plain" data-helper="prizes">My prizes</button><button class="plain" data-helper="wallet">My balance</button><button class="plain" data-helper="clear">Clear chat</button></div><form id="askHelp" class="row"><input name="question" aria-label="Question" placeholder="'+(hi?"Apna sawaal likhein…":"Ask a question…")+'" required maxlength="450" autocomplete="off"><button class="btn primary">Send</button></form><small>'+(data.cloudHelp&&me?'Optional AI answers use OpenAI when selected. ':'On-device help. ')+'Never share passwords, OTPs or bank details.</small>'+(data.cloudHelp&&me?'<label class="row"><input type="checkbox" id="cloudChoice"> Send this question to OpenAI for a detailed reply</label>':'')+'<div class="between"><button class="btn" data-helper="team">Message team</button><button class="plain" data-helper="inbox">Support inbox</button></div></div>');
+ pop("ArenaPass AI Help",'<div class="helper"><div class="between"><select id="helpLang" aria-label="Reply language"><option value="hi">Hindi / Hinglish</option><option value="en" '+(!hi?'selected':'')+'>English</option></select>'+explain("intro")+'</div><div class="chatLog" role="log">'+botLine({text:hi?"Namaste! Aapko kis cheez mein help chahiye? Hindi, Hinglish ya English mein poochhein.":"How can I help you with ArenaPass?"})+chatLog.map(botLine).join("")+'</div><div class="controls">'+["booking","funds","otp","refRule","results","forgot","video"].map(k=>'<button type="button" class="btn soft" data-topic="'+k+'">'+E(helpTopics[k][0])+'</button>').join("")+'</div><div class="controls"><button class="plain" data-helper="prizes">My prizes</button><button class="plain" data-helper="wallet">My balance</button><button class="plain" data-helper="clear">Clear chat</button></div><form id="askHelp" class="row"><input name="question" aria-label="Question" placeholder="'+(hi?"Apna sawaal likhein…":"Ask a question…")+'" required maxlength="450" autocomplete="off"><button class="btn primary">Send</button></form><small>'+(data.cloudHelp&&me?'Optional AI answers use OpenAI when selected. ':'On-device help. ')+'Never share passwords, OTPs or bank details.</small>'+(data.cloudHelp&&me?'<label class="row"><input type="checkbox" id="cloudChoice"> Send this question to OpenAI for a detailed reply</label>':'')+'<div class="between"><button class="btn" data-helper="team">Message team</button><button class="plain" data-helper="inbox">Support inbox</button></div></div>');
  const log=$(".chatLog");log.scrollTop=log.scrollHeight;
 }
 function personalHelp(question,hi){
  const q=question.toLowerCase();
+ if(data.freeLaunch){
+   const say=k=>helpTopics[k][hi?1:2];
+   if(/refer|रेफर/.test(q)&&!/copy|link|code/.test(q))return say("refRule")+" "+(data.referrals||[]).slice(0,4).map(v=>v.name+" · "+v.days+"/30 days · "+v.matches+"/10 matches"+(v.credited?" ✓":"")).join(" / ");
+   if(/payment|paisa|paise|withdraw|wallet|balance|paytm|cash|पैसे|पेमेंट/.test(q))return (me?data.finance.points+" coins. ":"")+say("funds");
+   if(/daily|login coin|coin|कॉइन/.test(q)&&!/winner|prize|ref|jeet/.test(q))return (me?data.finance.points+" coins · "+(me.days?.includes(data.today)?"✓ ":""):"")+(hi?"Har din pehle login par 10 coins milte hain. Rewards → Activity mein check karein. Din midnight IST par badalta hai.":"First login each day earns 10 coins. Check Rewards → Activity. Days reset at midnight IST.");
+   if(/room id|room password|room pass|रूम/.test(q))return say("room")+" "+data.rooms.filter(r=>r.joined&&!closed(r)).slice(0,3).map(r=>r.title+" · "+(r.roomReleased?(hi?"Ready hai":"Ready"):(hi?"Host release baaki hai":"Awaiting release"))).join(" / ");
+   if(/forgot|reset|bhul|भूल/.test(q))return say("forgot");
+ }
  const topic=/prize|reward status|jeet|inaam|inam|इनाम|जीत|पुरस्कार|result status/.test(q)?"prize":
  /my (wallet|balance)|kitn.*(paise|balance)|mera balance|बैलेंस|my payment|deposit status/.test(q)?"wallet":
  /my ticket|ticket status|टिकट की/.test(q)?"ticket":
@@ -109,6 +117,7 @@ function personalHelp(question,hi){
  const candidates=data.rooms.filter(r=>topic==="join"?!closed(r):r.joined&&r.registration&&(topic!=="prize"||r.status==="Completed"));
  const named=candidates.filter(r=>q.includes(r.title.toLowerCase()));
  const list=named.length?named:candidates;
+ if(!list.length&&topic==="prize")return helpTopics.results[hi?1:2];
  if(!list.length)return hi?"Is category mein koi match nahi mila. My tournaments mein All dekhein.":"No matching events. Check My tournaments → All.";
  return list.slice(0,4).map(r=>{
    const p=r.registration;
@@ -120,7 +129,7 @@ function personalHelp(question,hi){
    else if(p.dq)msg=hi?"Entry disqualify hui. Contact se review maangein.":"Disqualified. Contact support to appeal.";
    else if(p.prize?.coins)msg=p.prize.coins+" coins · Rewards";
    else if(p.prize?.paise)msg=money(p.prize.paise/100)+(hi?" simulated credit mila. Real cash nahi.":" simulated credit. No real cash payout.");
-   else if(r.verified)msg=r.review||"Reviewed";
+   else if(r.verified)msg=r.winner===me.id?"Winner · Check Rewards":(hi?"Aapka slot winner nahi hai. Galti ho toh Message team chunein.":"Another slot won. Contact the team if this looks wrong.");
    else if(r.needsProof)msg=hi?"Screenshot bhejein. Deadline ":"Upload your screenshot by ",msg+=date(r.finished+1800000);
    else if(r.fee&&!p.proof)msg=hi?"Screenshot nahi mila. Contact se help lein.":"No evidence on file. Contact support.";
    else msg=hi?"Result verification baaki hai.":"Awaiting result verification.";
@@ -133,10 +142,12 @@ async function askHelp(input,topic){
  if(!form||form.querySelector("button").disabled)return;
  const add=v=>{if(!log.isConnected)return;chatLog.push(v);chatLog=chatLog.slice(-20);log.insertAdjacentHTML("beforeend",botLine(v));log.scrollTop=log.scrollHeight};
  form.reset();add({text:question,user:true});
- const key=topic||matchHelp(question), hi=language==="hi";
+ const previous=chatLog.slice(0,-1).reverse().find(v=>v.key);
+ const key=topic||matchHelp(question)||previous?.key, hi=language==="hi";
  const personal=!topic&&personalHelp(question,hi);
  if(personal){add({text:personal});return}
  let answer=key?helpTopics[key][hi?1:2]:hi?"Thoda detail mein batayein. Aap Message team se bhi madad le sakte hain.":"Can you describe the issue in more detail? You can also message our team.";
+ if(!topic&&previous?.key===key&&key)answer+=(hi?" Agar abhi bhi dikkat hai toh Message team mein page ka naam aur exact error likhein.":" Still stuck? Use Message team and include the screen name and error wording.");
  if($("#cloudChoice")?.checked&&!topic){
    $("#cloudChoice").checked=false;
    const send=form.querySelector("button");send.disabled=true;send.textContent="…";
@@ -170,8 +181,8 @@ document.addEventListener("click",e=>{
  }
 });
 Object.entries({
- booking:"टूर्नामेंट्स में ओपन मैच चुनें। बुक स्लॉट दबाकर स्लॉट, गेम का नाम और यू आई डी कन्फर्म करें। पेड टेस्ट के लिए अप्रूव्ड टेस्ट क्रेडिट चाहिए।",
- funds:"पेमेंट्स में राशि लिखकर रिक्वेस्ट टेस्ट फंड्स दबाएँ। ओनर के अप्रूवल के बाद रिफ्रेश स्टेटस दबाएँ। कोई असली पैसा न भेजें।",
+ booking:"टूर्नामेंट्स में ओपन मैच चुनें। बुक स्लॉट दबाकर स्लॉट, गेम का नाम और यू आई डी कन्फर्म करें।",
+ funds:"अभी सभी मैच फ्री हैं। कॉइन की नकद कीमत नहीं है। पैसे मत भेजें।",
  room:"माय टूर्नामेंट्स में अपना मैच खोलें। होस्ट के रिलीज़ करने के बाद रूम आई डी और पासवर्ड अलग अलग कॉपी करें।",
  video:"यूट्यूब में वीडियो या चैनल का नाम लिखें। माइक के लिए हिंदी या इंग्लिश चुनें और माइक्रोफ़ोन की अनुमति दें।",
  team:"मैसेज टीम दबाएँ। अपनी समस्या लिखकर सेंड मैसेज दबाएँ। कॉन्टैक्ट में जवाब देखें। पासवर्ड या ओ टी पी न भेजें।",
