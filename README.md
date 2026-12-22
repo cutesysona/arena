@@ -1,4 +1,6 @@
-# ArenaPass 5.9 — Account recovery
+# ArenaPass 6.0 — Public site and AdSense
+
+Read RELEASE60.md before deploying for AdSense settings, checks and limitations.
 
 A complete Node.js 24+ web application with player, creator, staff and owner dashboards.
 Dark mode is the default; each visitor can choose light mode from the header.
@@ -27,7 +29,7 @@ See VOICE_HELP.md for Hindi recordings, microphone permissions, search and the o
    node lib/verify-release.js
    npm test
    ```
-   The verification command must say ArenaPass 5.9.0 complete release verified.
+   The verification command must say ArenaPass 6.0.0 complete release verified.
 3. Update your existing cutesysona/arena GitHub repository with the **whole folder structure**, not a selection of JavaScript files. Use the root with Dockerfile, package.json, package-lock.json, server.js, games.json, restore.cjs, import-postgres.cjs, lib/ and public/. Include .dockerignore and .gitattributes. Do not upload .env, node_modules, account backups, or any *.sqlite files. See START_HERE.txt and Prepare-GitHub.ps1 for a safer branch-based upload.
 4. In Render open your existing web service → Environment. Keep the same working PostgreSQL database URL and scope. Add/update these variables (do not paste literal placeholders):
 
@@ -49,7 +51,7 @@ Keep any existing Google, Resend, YouTube and other nonpayment settings. Remove 
 **Do not switch ARENA_SANDBOX from 0 to 1 on a database that holds your production accounts and expect them to appear.** Environments are isolated intentionally. Existing 5.4 sandbox accounts are preserved when the same PostgreSQL URL and sandbox scope are used. For a brand-new database only, use ARENA_REQUIRE_EXISTING_DB=0 on the initial boot; once verified, set it to 1. Never turn off the guard simply to make a missing existing database start.
 
 5. Save environment changes and deploy the latest commit from the configured branch. For the Docker runtime keep the provided Dockerfile. For native Node use build command `npm ci --omit=dev --ignore-scripts && node lib/verify-release.js` and start command `npm start`.
-6. Confirm logs show release 5.9.0 and `Account storage: PostgreSQL · sandbox · existing accounts loaded`. Login with existing user credentials. You may have to sign in again but should not need to register. If the database is missing, stop and check the URL/scope rather than starting from scratch.
+6. Confirm logs show release 6.0.0 and `Account storage: PostgreSQL · sandbox · existing accounts loaded`. Login with existing user credentials. You may have to sign in again but should not need to register. If the database is missing, stop and check the URL/scope rather than starting from scratch.
 
 ## Test the complete flow
 1. Player: visit /app, sign in, Payments → Request test funds, enter 200 and optionally a note, submit.

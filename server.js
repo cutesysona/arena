@@ -552,7 +552,7 @@ function snapshot(u, scope) {
         : [],
     supportFunds: manualPayments && u ? Manual.balance(s, u.id) : 0,
     archivedSupportFunds: u?.funds || 0,
-    release: "5.9.0",
+    release: "6.0.0",
     system: own
       ? {
           path: dbPath,
@@ -989,6 +989,13 @@ function act(b, u, session, res, state = currentState()) {
     check(!fee || b.entry === "Paid" || (process.env.ARENA_TEST_FIXTURES === "1" && !live), "Choose Paid entry");
     const announcementOnly = !!fee && !stagingRooms &&
         (live || process.env.ARENA_TEST_FIXTURES !== "1");
+    let podium;
+    if(fee && b.prizeFormat==="Podium"){
+      check(owner&&stagingRooms,"Podium test awards require an owner sandbox match");
+      podium=[num("firstPct",1,100),num("secondPct",0,100),num("thirdPct",0,100)];
+      check(podium.reduce((n,v)=>n+v,0)===100,"Podium shares must total 100%");
+      check(!podium[2] || cap/m[2]>=3,"Set third place to zero for a two-slot game");
+    }
     const previous = b.draftId
         ? (s.drafts || []).find(d => d.id === b.draftId && d.host === u.id)
         : null;
@@ -996,6 +1003,7 @@ function act(b, u, session, res, state = currentState()) {
     s.rooms.unshift({
       id: previous ? previous.id : id(),
       announcementOnly,
+      podium,
       title: str("title", 70),
       host: u.id,
       game,
@@ -1280,7 +1288,9 @@ const server = http.createServer(async (req, res) => {
       return res.end();
     }
     if (req.method === "GET") {
+      if(path==="/" && !/[?&](ref|verified|tournament|invite|code|error|google)=/.test(req.url)) return Ads.home(res,s);
       if (Ads.serve(path, res)) return;
+      if (["/admin","/owner","/staff","/creator","/app","/index.html"].includes(path))res.setHeader("X-Robots-Tag","noindex");
 
       if (["/google", "/google-email", "/google-callback"].includes(path))
         return await Google.handle(req, res, root, id, check);
@@ -1340,7 +1350,7 @@ const server = http.createServer(async (req, res) => {
       const bytes = fs.readFileSync("public" + file);
       return res.end(
         file === "/index.html"
-          ? bytes.toString().replace("</head>", Ads.meta() + "</head>")
+          ? Ads.strip(bytes.toString())
           : bytes,
       );
     }

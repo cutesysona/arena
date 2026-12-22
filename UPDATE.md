@@ -1,4 +1,4 @@
-# Update to 5.9.0
+# Update to 6.0.0
 
 Follow README.md and START_HERE.txt. This is the full source release, not a partial patch.
 

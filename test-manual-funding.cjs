@@ -85,6 +85,30 @@ async function run(){
  assert.equal(st.rooms.find(x=>x.id===cup).registration.prize.paise,3500);
  assert(st.notices.some(n=>n.prize && n.message.includes("Congratulations")));
  console.log("PASS winner credit, authorization, duplicate prevention, congratulations and restart");
+ owner=app.client(); await ownerLogin(owner);
+ const podiumEvent={...event,title:"Podium Cup",prizeFormat:"Podium",firstPct:60,secondPct:30,thirdPct:10};
+ await owner("admin","create",{...podiumEvent,thirdPct:11},400);
+ const podium=(await owner("admin","create",podiumEvent)).rooms[0].id;
+ const entrants=[p,app.client(),app.client()];
+ for(let i=0;i<3;i++){
+   const e=entrants[i];
+   if(i){
+     await e("app","register",profile("podium"+i));
+     const req=(await e("app","fundRequest",{amount:50})).testRequests[0];
+     await owner("admin","fundReview",{id:req.id,status:"Approved"});
+   }
+   await e("app","join",{...join,id:podium,slot:i+1,uid:"podium"+i});
+ }
+ await owner("admin","manage",{id:podium,status:"Completed"});
+ for(let i=0;i<3;i++)await entrants[i]("app","proof",{id:podium,rank:i+1,kills:i,file:img});
+ await owner("admin","report",{id:podium,file:img,message:"Checked positions"});
+ const settled=(await owner("admin","settle",{id:podium})).rooms.find(r=>r.id===podium);
+ assert.equal(settled.prizeSummary.allocatedPaise,10500);
+ for(let i=0;i<3;i++){
+   const mine=(await entrants[i]("app","state")).testFundingLedger.filter(x=>x.prizeRoom===podium);
+   assert.equal(mine.length,1);assert.equal(mine[0].delta,[63,31.5,10.5][i]);
+ }
+ console.log("PASS 3 verified podium shares and over-allocation rejection");
  await stop();
  // The same PostgreSQL database can store a separate production scope; no credit or booking can be created there.
  app=await boot("0",true);p=app.client();owner=app.client();await p("app","register",a);await ownerLogin(owner);
