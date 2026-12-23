@@ -3,7 +3,7 @@
   "files": {
     "games.json": "1f0312f7ef1b2376e7f92d64220fb5f1cb2bcdbcdf1c2fce576d3e9e0fa56dc8",
     "import-postgres.cjs": "0b688ad8818809170ba0dae0c73a6feef85d5e4ab7b8b3d994fa8a5ff701f12d",
-    "lib/ads.js": "0ee20a1a236c0b2ba10416d7338dfb3cf1db2eecf2569798bea5f7a7b5bac62c",
+    "lib/ads.js": "49e57b7b053e2a738c870c1cff6b6b29fb7ce981355b0743a37031c23507acff",
     "lib/arena.js": "34fe4a708d2a894b9a5bfc113191602a9dcb4b15bd135b1ce030de0a95f8c3d7",
     "lib/assistant.js": "41f276a6ec0187cba3629ca70946c2c22c524823114b617a7d4dbc96add464e8",
     "lib/feed.js": "a43410d9aa684b3d858cf94c9aef260d4711e77171a743ce9301e826590a958f",
@@ -12,7 +12,7 @@
     "lib/google.js": "0430629697191d28e3d39eab804f68ebc7fc089bca456556d942ec5ec2f18ad9",
     "lib/mail.js": "248b3a22321f70a0ce5cf70f1b752f9eaef6a5ca2e872ca4b6e545b5d1c9b10e",
     "lib/manual-funding.js": "e1dec7a5acc201e0a70e309efa00d9f954ceba9868d33b26a1f8ed71551dc293",
-    "lib/portal.js": "5708300762c0989f5a508355f589c3be75eeeb545bb9f2979c5e6e2b988cb289",
+    "lib/portal.js": "70f25643840694181059380176f05c73cb27e9b95c026ca6659ab3cf08545e1b",
     "lib/postgres-store.js": "392575185f5b27e2041d347567e36ca98b38ea28c55198b8641c9211d1d5abc7",
     "lib/review.js": "d05a72a1343e83ba797c71d3bc16c4af435fb09b963d880b4572a3120c06df3b",
     "lib/roles.js": "25aa2fc1865eeecd199545d42fc3697518ad78550f2ab22b8988b5a2f5ed58c1",
@@ -31,9 +31,9 @@
     "public/font.woff2": "7607354f1c7c3affaa83d5efbc70b35528d5f4a9d2976f5537c21a5ffc9caa90",
     "public/help-topics.js": "0113ed1b5010445c253e90a891d8dc18fae60b52171751397a49ea8ab3ea370e",
     "public/icons.js": "d45fe1b5878ed67d6dd4aa434c4426b72d82d329f00f0dc029eb64efe63e8ca9",
-    "public/index.html": "0afd93b6112b5171d810e3297be9d8810e4548b6a4fb324aef6a1d8770adb579",
+    "public/index.html": "142065de2a7c40e27f2f261b4767cf3b0ec98a2b4285721bc74eecdd25dbe008",
     "public/launch.css": "ecf616302e3ad961921de10599b4c72d55ed011ebfc806d9c8abf1c0f174a02c",
-    "public/launch.js": "25ad1a910e29822cd5a8c8731162827ea523677e591b14b8bb114fdcbfbf7166",
+    "public/launch.js": "cde180ae86d953916e7d6d0998a87688d87c14bf1655c8497c32f9894f4b1a5e",
     "public/media/1.webp": "37b62684f91d54f6d573cf59d3107e79d4ed715668b8dc6ffe76a29f8aecc1dd",
     "public/media/10.webp": "a500d19e3fafaabd970e3f692497938c7f36086f5473e60656aeb8471b7dacd7",
     "public/media/11.webp": "de040364020514646f6c416991fd4496fc5fc005fef7ac469624cc16fd192c28",
@@ -85,7 +85,7 @@
     "public/media/yt-u1oqfdh4xBY.webp": "b10424183bd0f303614e64fd0f38a8c80b1e907d80a403dc4cbaed85c8e11f6a",
     "public/media/yt-ycy2-K_M4gk.webp": "c1a5a57388864887ddbcdc6d97bbd7503dace4c81d3752dedf361a5e0104be5f",
     "public/plus.js": "a14e1c9434334269d6f6ac6f8beea7129cc1efc715e91c3d45f214535ff4600b",
-    "public/portal.css": "722958efbdb785d3467df9a754154d213243e30bae1ac41e8610f5d5c7c71994",
+    "public/portal.css": "44ede8182be94d1ac8e8bad5086c029389eab4835f0e91f1ebf003d467e8ea41",
     "public/streak.js": "225db888c454759856c555b90fc14bba8fcdf08cd03a6eaa8346e239fc3a0f1b",
     "public/studio.js": "a2b95bc113e90f69ad7ac8e9b835a83435abc9935e8311d2fd764253ea3b38b4",
     "public/style.css": "bf685eaade4668046fb8121c212d435ea5a96fda7fc2e52dcde717ee7287e528",
@@ -93,6 +93,8 @@
     "public/updates.js": "2a1e96dfa2e9b8aeadf0e2ddd1d027b904d3778132377f4d9fc7a10049c2802c",
     "public/watch.js": "788f60ef05388765dc6bb9407b06d18513bee02a41ac02993a29f2b90ba95a7e",
     "restore.cjs": "76898eab1d15673aa5904d8574c149c3023f9500f375705fadc085411b923c33",
-    "server.js": "3bc0e2fff00cbe51578fdde39b6b0650fd024e5718822018148571a150319b76"
+    "server.js": "13ed537f9883c7adeff58348f25332f1c92b4928bae562eb7c4eca2ed6a4ac03",
+    "lib/pages.js": "abe4b52f3c1acea11275982d29e763edff019977ae50588713939cb5aff409ba",
+    "public/preferences.js": "40ec0189e9433df3f47db51d88057abaaa0e2d63081a10409d5844ec3f7f9319"
   }
 }

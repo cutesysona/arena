@@ -8,7 +8,7 @@ function launchBanner(feed={},stats={}){
  </div><div><strong>${n===null?'Goal · 1,00,000 subscribers':n.toLocaleString('en-IN')+' / 1,00,000 subscribers'}</strong>
  <progress aria-label="YouTube subscribers" max="100000" ${n===null?'hidden':'value="'+Math.min(n,100000)+'"'}></progress>
  <small>${n===null?'Current count unavailable · Check YouTube':(feed.stale?'Last known':'Public count')+' · '+new Date(feed.asOf).toLocaleDateString('en-IN')}</small>
- <p>At 100K we plan a ₹10,000 community giveaway. Total prize pool, rules to follow. No subscription or purchase required.</p>
+ <p>At 100K we plan a ₹10,000 community giveaway. Total prize pool. <a style="color:inherit;text-decoration:underline" href="/giveaway">Giveaway details</a>. No subscription or purchase required.</p>
  <button type="button" data-listen61>♫ Listen in Hindi</button><span role="status"></span></div></div>
  <div class="stats61"><b>Free entry</b><span>${stats.total} players</span><span>${stats.online} online now</span><span>${stats.active} active in 30 days</span></div></section>${cards?'<h3>Latest from Cutesy Sona FF</h3><div class="clips61">'+cards+'</div>':''}`
 }
