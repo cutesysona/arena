@@ -373,7 +373,8 @@ function navigate(t) {
   if (t === "History") ytMode = "History";
   if (t === "YouTube") {
     ytLoaded = false;
-    ytMode = "Trending"; originalSearch = "";
+    ytVersion++; ytBusy=instaBusy=false; ytMode = "Latest"; originalSearch = "";
+    instaItems=[];instaNext=instaMessage=ytMessage="";
     ytQuery = "";
     ytItems = [];
     ytNext = "";
@@ -1407,12 +1408,9 @@ function done(msg = "Saved") {
 document.addEventListener("submit", async (e) => {
   e.preventDefault();
   if (e.target.id === "yt-search") {
-    ytQuery = correctedSearch(new FormData(e.target).get("q").trim());
-    if (!["Live", "Videos", "Shorts", "Channel"].includes(ytMode))
-      ytMode = "Search";
-    ytLoaded = false;
-    body();
-    return loadYT();
+    ytQuery = new FormData(e.target).get("q").trim();
+    dropMatches();
+    return paintYT();
   }
   const f = e.target,
     a = f.dataset.act,
@@ -1755,17 +1753,14 @@ document.addEventListener("click", async (e) => {
         return watchNow(stream(k));
       case "video":
         return openYT(k);
+      case "igmore":
+        return loadSona("instagram",true,ytVersion);
       case "ytmode":
-        if (k === "Following") return navigate("Following");
-        stopSearchMic(); originalSearch = ""; ytMode = k;
-        ytQuery = "";
-        ytVersion++;
-        ytLoaded = false;
-        ytItems = [];
-        ytNext = "";
-        ytMessage = "";
-        body();
-        return loadYT();
+      case "ytclear":
+        stopSearchMic();
+        if(a==="ytmode")ytMode=k;
+        originalSearch=ytQuery="";
+        return body();
       case "ytmore":
         return loadYT(true);
       case "clearHistory":
