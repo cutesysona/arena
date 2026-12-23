@@ -12,7 +12,7 @@
     "lib/google.js": "0430629697191d28e3d39eab804f68ebc7fc089bca456556d942ec5ec2f18ad9",
     "lib/mail.js": "248b3a22321f70a0ce5cf70f1b752f9eaef6a5ca2e872ca4b6e545b5d1c9b10e",
     "lib/manual-funding.js": "e1dec7a5acc201e0a70e309efa00d9f954ceba9868d33b26a1f8ed71551dc293",
-    "lib/portal.js": "70f25643840694181059380176f05c73cb27e9b95c026ca6659ab3cf08545e1b",
+    "lib/portal.js": "5d7406a59501b847d66dd9f222dd2873b509e1f2d5847caf79f3116bbfec118d",
     "lib/postgres-store.js": "392575185f5b27e2041d347567e36ca98b38ea28c55198b8641c9211d1d5abc7",
     "lib/review.js": "d05a72a1343e83ba797c71d3bc16c4af435fb09b963d880b4572a3120c06df3b",
     "lib/roles.js": "25aa2fc1865eeecd199545d42fc3697518ad78550f2ab22b8988b5a2f5ed58c1",
@@ -31,7 +31,7 @@
     "public/font.woff2": "7607354f1c7c3affaa83d5efbc70b35528d5f4a9d2976f5537c21a5ffc9caa90",
     "public/help-topics.js": "0113ed1b5010445c253e90a891d8dc18fae60b52171751397a49ea8ab3ea370e",
     "public/icons.js": "d45fe1b5878ed67d6dd4aa434c4426b72d82d329f00f0dc029eb64efe63e8ca9",
-    "public/index.html": "142065de2a7c40e27f2f261b4767cf3b0ec98a2b4285721bc74eecdd25dbe008",
+    "public/index.html": "094b1b680fa437acb6c066da7ada190dc9f5ecf07c197bd271f7fab74982c2e2",
     "public/launch.css": "ecf616302e3ad961921de10599b4c72d55ed011ebfc806d9c8abf1c0f174a02c",
     "public/launch.js": "cde180ae86d953916e7d6d0998a87688d87c14bf1655c8497c32f9894f4b1a5e",
     "public/media/1.webp": "37b62684f91d54f6d573cf59d3107e79d4ed715668b8dc6ffe76a29f8aecc1dd",
@@ -93,8 +93,9 @@
     "public/updates.js": "2a1e96dfa2e9b8aeadf0e2ddd1d027b904d3778132377f4d9fc7a10049c2802c",
     "public/watch.js": "788f60ef05388765dc6bb9407b06d18513bee02a41ac02993a29f2b90ba95a7e",
     "restore.cjs": "76898eab1d15673aa5904d8574c149c3023f9500f375705fadc085411b923c33",
-    "server.js": "13ed537f9883c7adeff58348f25332f1c92b4928bae562eb7c4eca2ed6a4ac03",
+    "server.js": "a2e3f6fd690c762e3e6a1adf59816d1852df0d843695a0a71be67ee21f9ec534",
     "lib/pages.js": "abe4b52f3c1acea11275982d29e763edff019977ae50588713939cb5aff409ba",
-    "public/preferences.js": "40ec0189e9433df3f47db51d88057abaaa0e2d63081a10409d5844ec3f7f9319"
+    "public/preferences.js": "40ec0189e9433df3f47db51d88057abaaa0e2d63081a10409d5844ec3f7f9319",
+    "public/arenapass-logo.png": "e77bccf9a8d3f9f3629ed483ced24a7cf61cf611321944d6cdb92d04c16e1e5e"
   }
 }
