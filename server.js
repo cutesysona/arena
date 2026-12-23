@@ -1285,6 +1285,14 @@ const server = http.createServer(async (req, res) => {
         return res.end("Private preview");
       }
     }
+    if (["GET","HEAD"].includes(req.method) && path === "/favicon.ico") {
+      res.writeHead(301, {Location:"/arena.png"});
+      return res.end();
+    }
+    if (req.method === "HEAD" && ["/arena.png","/arenapass-logo.png"].includes(path)) {
+      res.writeHead(200, {"Content-Type":"image/png","Content-Length":fs.statSync("public"+path).size});
+      return res.end();
+    }
     if (req.method === "HEAD" && path === "/ads.txt") {
       if (!Ads.serve(path, res)) res.writeHead(404).end();
       return;

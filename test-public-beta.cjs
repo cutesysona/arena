@@ -17,6 +17,21 @@ async function run(){
   const d=await r.json();assert.equal(r.status,status,d.error);return d;
  };
  const page=await fetch(base+"/app");assert.equal(page.status,200);assert.equal(page.headers.get("www-authenticate"),null);
+ const homeHTML=await (await fetch(base+"/")).text();
+ assert.equal(homeHTML.match(/<title>/g).length,1);
+ assert(homeHTML.includes("<title>Cutesy Sona FF | ArenaPass Free Fire Tournaments</title>"));
+ assert(homeHTML.includes('sizes="96x96" href="/arena.png"'));
+ const schema=JSON.parse(homeHTML.match(/application\/ld\+json"[^>]*>(.*?)<\/script>/)[1])["@graph"];
+ assert.equal(schema[0].name,"ArenaPass");
+ assert.equal(schema[1].logo,"https://cutesysona.shop/arenapass-logo.png");
+ for(const [url,size] of [["/favicon.ico",96],["/arenapass-logo.png",512]]){
+   const logo=await fetch(base+url);
+   assert.equal(logo.headers.get("content-type"),"image/png");
+   const bytes=Buffer.from(await logo.arrayBuffer());
+   assert.equal(bytes.readUInt32BE(16),size);
+   assert.equal(bytes.readUInt32BE(20),size);
+ }
+ console.log("PASS search title, site name, logo and favicon");
  for(const path of ["/","/play-guide"]){
    const r=await fetch(base+path);
    const html=await r.text();
