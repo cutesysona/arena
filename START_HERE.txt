@@ -1,4 +1,4 @@
-ARENAPASS 6.1.0 — PUBLIC SITE AND ADSENSE. Read FREE_LAUNCH.md first.
+ARENAPASS 6.1.0 — PUBLIC SITE AND ADSENSE. Read ADSENSE-DEPLOY.md first.
 See VOICE_HELP.md for the new features and optional AI server settings.
 1. BACK UP the existing account database from your current owner dashboard.
 2. Read README.md before updating Render. Keep the same database URL and sandbox scope.

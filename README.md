@@ -1,6 +1,6 @@
 # ArenaPass 6.1 · Free launch
 
-Start with FREE_LAUNCH.md. This release disables all paid services, including manual test funding. Previous launch instructions are historical.
+Start with ADSENSE-DEPLOY.md for the community pages update. See FREE_LAUNCH.md for the base release. This release disables all paid services, including manual test funding. Previous launch instructions are historical.
 
 ## Update your existing Render service (recommended)
 

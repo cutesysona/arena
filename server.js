@@ -1285,6 +1285,10 @@ const server = http.createServer(async (req, res) => {
         return res.end("Private preview");
       }
     }
+    if (req.method === "HEAD" && path === "/ads.txt") {
+      if (!Ads.serve(path, res)) res.writeHead(404).end();
+      return;
+    }
     if (path === "/paytm-return") {
       req.resume();
       res.writeHead(303, { Location: "/app" });
@@ -1292,7 +1296,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (req.method === "GET") {
       if(path==="/" && !/[?&](ref|verified|tournament|invite|code|error|google)=/.test(req.url)) return Ads.home(res,s,online);
-      if (Ads.serve(path, res)) return;
+      if (Ads.serve(path, res, s)) return;
       if (["/admin","/owner","/staff","/creator","/app","/index.html"].includes(path))res.setHeader("X-Robots-Tag","noindex");
 
       if (["/google", "/google-email", "/google-callback"].includes(path))
@@ -1351,11 +1355,7 @@ const server = http.createServer(async (req, res) => {
         return input.pipe(res);
       }
       const bytes = fs.readFileSync("public" + file);
-      return res.end(
-        file === "/index.html"
-          ? Ads.strip(bytes.toString())
-          : bytes,
-      );
+      return res.end(bytes);
     }
     if (path === "/api/help") {
       res.setHeader("Content-Type","application/json");

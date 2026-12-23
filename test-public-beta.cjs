@@ -30,6 +30,31 @@ async function run(){
    assert(!(await (await fetch(base+path)).text()).includes("adsbygoogle"));
  }
  assert.equal((await (await fetch(base+"/ads.txt")).text()).trim(),"google.com, pub-4452420538906749, DIRECT, f08c47fec0942fa0");
+ const paths=require("./lib/pages").paths;
+ const sitemap=await (await fetch(base+"/sitemap.xml")).text();
+ for(const path of paths){
+   assert(sitemap.includes("https://cutesysona.shop"+path+"</loc>"));
+   const response=await fetch(base+path);
+   assert.equal(response.status,200,path);
+   const body=await response.text();
+   assert(body.includes("<h1>") && body.includes('href="/privacy#choices"'));
+   assert(!body.includes("adsbygoogle"),path);
+ }
+ for(const path of ["/","/play-guide"]){
+   const html=await (await fetch(base+path,{headers:{Cookie:"other=1; ap_ads=off"}})).text();
+   assert(!html.includes("adsbygoogle"));
+ }
+ const pages=require("./lib/pages");
+ const sample={title:"<img onerror=alert()>",game:"Free Fire",mode:"Solo",verified:true,status:"Completed",winner:"u1",finished:Date.now(),password:"neverShare",players:[{slot:4,user:"u1",uid:"neverShare"}]};
+ pages.serve("/results",{setHeader(){},end(body){
+   assert(body.includes("Slot 4") && body.includes("A &amp; B") && body.includes("&lt;img"));
+   assert(!body.includes("neverShare") && !body.includes("<img onerror"));
+ }},{users:[{id:"u1",name:"A & B"}],rooms:[sample,{...sample,verified:false,title:"neverShare"},{...sample,fee:1,title:"neverShare"}]});
+ console.log("PASS public pages, sitemap, opt-out, results filtering, escaping and privacy");
+ const seller=await fetch(base+"/ads.txt",{method:"HEAD"});
+ assert.equal(seller.status,200);
+ assert.match(seller.headers.get("content-type"),/^text\/plain/);
+ assert.equal(await seller.text(),"");
  console.log("PASS AdSense client, head, nonce, private route isolation, ads.txt and blank slot");
  await api("admin","state",{},403);
  let s=await api("app","state");

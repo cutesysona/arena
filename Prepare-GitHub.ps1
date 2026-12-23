@@ -20,8 +20,8 @@ try {
     $privateFiles = git ls-files | Where-Object { $_ -match '(^|/)\.env($|\.(?!example$))|\.sqlite($|[-.])|\.pem$|\.key$' }
     if ($privateFiles) { throw 'Private data appears tracked in this repo. Back it up privately and remove it from tracking before continuing. Do not push database files or credentials.' }
     Run 'node' @((Join-Path $source 'lib\verify-release.js'))
-    Run 'git' @('switch','-c','arenapass-v6-1')
-    $files = @('.gitattributes','.dockerignore','.env.example','.gitignore','FREE_LAUNCH.md','CREDITS.md','Caddyfile','Dockerfile','ArenaPass_Go_Live.md','HOSTING.md','LICENSES.txt','README.md','START_HERE.txt','Start-Windows.cmd','Prepare-GitHub.ps1','compose.yaml','games.json','lib','package-lock.json','package.json','public','render.yaml','server.js','restore.cjs','import-postgres.cjs','UPDATE.md','VOICE_HELP.md','POSTGRES_TEST_RESULTS.txt')
+    Run 'git' @('switch','-c','arenapass-v6-1-community-pages')
+    $files = @('.gitattributes','.dockerignore','.env.example','.gitignore','FREE_LAUNCH.md','ADSENSE-DEPLOY.md','CREDITS.md','Caddyfile','Dockerfile','ArenaPass_Go_Live.md','HOSTING.md','LICENSES.txt','README.md','START_HERE.txt','Start-Windows.cmd','Prepare-GitHub.ps1','compose.yaml','games.json','lib','package-lock.json','package.json','public','render.yaml','server.js','restore.cjs','import-postgres.cjs','UPDATE.md','VOICE_HELP.md','POSTGRES_TEST_RESULTS.txt')
     $files += @(Get-ChildItem -LiteralPath $source -Filter 'test*.cjs' | ForEach-Object Name)
     foreach ($file in $files) { Copy-Item -LiteralPath (Join-Path $source $file) -Destination $repo -Recurse -Force }
     Run 'node' @('lib/verify-release.js')
@@ -31,8 +31,8 @@ try {
     Run 'git' (@('add','--') + $files)
     Run 'node' @('lib/verify-release.js','--staged')
     Run 'git' @('diff','--cached','--stat')
-    Write-Host 'Update is staged on arenapass-v6-1. Review, commit and push this branch only when ready.'
+    Write-Host 'Update is staged on arenapass-v6-1-community-pages. Review, commit and push this branch only when ready.'
     Write-Host 'git commit -m "ArenaPass 6.1 free community"'
-    Write-Host 'git push -u origin arenapass-v6-1'
+    Write-Host 'git push -u origin arenapass-v6-1-community-pages'
     Write-Host 'Then open a pull request into the branch used by your hosting service.'
 } finally { Pop-Location }
