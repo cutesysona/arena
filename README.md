@@ -1,5 +1,3 @@
-For the Sona video update and deployment, read SONA-SETUP.md first.
-
 # ArenaPass 6.1 · Free launch
 
 Start with ADSENSE-DEPLOY.md for the community pages update. See FREE_LAUNCH.md for the base release. This release disables all paid services, including manual test funding. Previous launch instructions are historical.

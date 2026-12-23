@@ -1251,7 +1251,7 @@ const server = http.createServer(async (req, res) => {
   res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
   res.setHeader(
     "Content-Security-Policy",
-    "font-src 'self' data:; default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https://i.ytimg.com https://*.cdninstagram.com https://*.fbcdn.net data:; frame-src https://www.youtube.com https://www.youtube-nocookie.com; media-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+    "font-src 'self' data:; default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https://i.ytimg.com data:; frame-src https://www.youtube.com https://www.youtube-nocookie.com; media-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
   );
   try {
     const path = req.url.split("?")[0];
@@ -1508,9 +1508,7 @@ const server = http.createServer(async (req, res) => {
     if (["topup", "checkOrder"].includes(b.action) || b.payWith === "Paytm")
       throw Error("External checkout is disabled. Use owner-approved test funding requests.");
     if (b.action === "discover") {
-      const result = b.mode==="Sona" ? await require("./lib/sona").page(b.source,b.token)
-        .catch(()=>({error:"Could not refresh the feed. Reopen this tab to try again."}))
-        : await YouTube.discover(b, s.config);
+      const result = await YouTube.discover(b, s.config);
       res.setHeader("Content-Type", "application/json");
       return res.end(JSON.stringify(result));
     }
