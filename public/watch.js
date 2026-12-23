@@ -16,7 +16,7 @@ function catalog(){
   return [...all.values()];
 }
 function showVideo(id){
-  const list=tab==="YouTube"?ytItems.filter(x=>!x.external):catalog(), current=list.find(v=>v.id===id);
+  const list=catalog(), current=list.find(v=>v.id===id);
   const words=new Set((current?.title||"").toLowerCase().split(/[^\p{L}\p{M}\d]+/u).filter(w=>w.length>2));
   function rank(v){
     return (v.channel && v.channel===current?.channel?8:0)+(ytItems.some(x=>x.id===v.id)?2:0)+
@@ -28,7 +28,7 @@ function showVideo(id){
   pop("Now playing",'<div class="watchGrid"><div class="watchStage">'+frame+'<h2>'+E(title)+'</h2><p>'+E(current?.channel||"")+'</p></div><section class="upNext"><h3>Up next</h3><div id="nextClips">'+next.map(ytCard).join("")+'</div></section></div>',true);
   modal.classList.add("topWatch");
   modal.querySelector('[data-a="close"]').setAttribute("aria-label","Close video");
-  if(next.length<3 && tab!=="YouTube"){
+  if(next.length<3){
     const box=$("#nextClips");
     fetch("/api/app",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"discover",mode:"Trending"})})
       .then(r=>r.json()).then(d=>{
@@ -50,10 +50,6 @@ function editCount(a,b){
  return row[b.length];
 }
 function suggestYT(term){
- if(typeof tab!=="undefined" && tab==="YouTube"){
-   const items=ytMode==="Instagram"?instaItems:ytMode==="YouTube"?ytItems:ytItems.concat(instaItems);
-   return [...new Set(items.map(v=>v.title).filter(t=>cleanYT(t).includes(cleanYT(term))))].slice(0,6);
- }
  const needle=cleanYT(term), options=[...new Set([...ytTopics,...catalog().flatMap(v=>[v.channel,v.title])].filter(Boolean))];
  if(!needle)return options.slice(0,6);
  return options.map(label=>{
