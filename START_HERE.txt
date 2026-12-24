@@ -1,3 +1,5 @@
+Read CREATOR-START.md first for the current free creator release. It supersedes earlier tournament, reward and live stream instructions.
+
 For this AdSense release follow ADSENSE-DEPLOY.md first. Earlier partial file lists do not include the ad changes.
 
 Read SEARCH-UPDATE.md first for the current search and logo update.

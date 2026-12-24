@@ -5,7 +5,7 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node server.js",
-    "test": "node test-free.cjs && node test-feed.cjs && node test-help.cjs && node test-legacy.cjs",
+    "test": "node test-free.cjs && node test-live.cjs && node test-feed.cjs && node test-help.cjs && node test-legacy.cjs",
     "legacy": "node test-community.cjs && node test.cjs && node test-modules.cjs && node test-startup.cjs && node test-streak.cjs && node test-hosted.cjs && node test-services.cjs && node test-guard.cjs && node test-production.cjs && node test-public-beta.cjs && node test-manual-funding.cjs && node test-help.cjs"
   },
   "engines": {

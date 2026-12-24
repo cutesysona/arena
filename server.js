@@ -327,6 +327,50 @@ const sessions = new Map(),
 const month = () => new Date(now() + 19800000).toISOString().slice(0, 7);
 const online = (u) =>
   [...sessions.values()].some((t) => t.user === u.id && t.time > now() - 60000);
+const LiveCheck=require("./lib/live-check");
+const traffic=structuredClone(s.traffic||{});
+const indiaDay=()=>new Date(Date.now()+19800000).toISOString().slice(0,10);
+let dirty=false;
+function countVisit(req,res){
+ const today=indiaDay();
+ const t=traffic[today]??={views:0,browsers:0};
+ t.views++;
+ if(!req.headers.cookie?.split(/; */).includes("ap_day="+today)){
+   t.browsers++;
+   res.setHeader("Set-Cookie","ap_day="+today+"; Path=/; HttpOnly; SameSite=Lax; Max-Age=86400"+(live?"; Secure":""));
+ }
+ for(const d of Object.keys(traffic).sort().slice(0,-30))delete traffic[d];
+ dirty=true;
+}
+function expireRooms(){
+ for(const r of s.rooms)if(r.quickFree&&r.status==="Open"&&r.date<=now()){
+   r.status=r.roomReleasedAt?"Live":"Cancelled";
+   if(!r.roomReleasedAt){
+     r.review="Room details missed the start time";
+     for(const to of [r.host,...r.players.map(p=>p.user)])s.notices.unshift({time:now(),to,room:r.id,message:r.title+" · Cancelled because room details were missing."});
+   }
+   dirty=true;
+ }
+}
+if(Free.enabled){
+ const refresh=async()=>{
+  try{
+   const ended=await LiveCheck.refresh(s.streams);
+   if(ended.length)await exclusive(()=>{
+    s.streams=s.streams.filter(x=>!ended.includes(x.video)||LiveCheck.current(x.video));
+    dirty=true;
+   });
+  }catch{/* Short expiry hides streams on provider failure. */}
+ };
+ refresh(); setInterval(refresh,45000).unref();
+ setInterval(()=>exclusive(async()=>{
+   expireRooms();
+   if(!dirty)return;
+   dirty=false;
+   s.traffic=structuredClone(traffic);
+   try{await write.run(JSON.stringify(s))}catch(e){dirty=true;throw e}
+ }).catch(storageFault),15000).unref();
+}
 const Streak = require("./lib/streak");
 const stagingRooms = manualPayments;
 function snapshot(u, scope) {
@@ -357,7 +401,7 @@ function snapshot(u, scope) {
       sample: v.sample,
       followers: s.users.filter((w) => w.follows?.includes(v.id)).length,
     }));
-  const streams = s.streams.map(({ seen, ...v }) => ({
+  const streams = s.streams.filter(v=>!Free.enabled || v.liveChecked && LiveCheck.current(v.video) && s.users.some(x=>x.id===v.host&&!x.disabled&&["creator","owner"].includes(x.role))).map(({ seen, ...v }) => ({
     ...v,
     mods: s.rules?.[v.host]?.mods || [],
     restricted:
@@ -372,7 +416,7 @@ function snapshot(u, scope) {
       ).length,
   }));
   const alerts = [],
-    streak = Streak.get(u);
+    streak = Free.enabled && u?.role!=="creator"?null:Streak.get(u);
   if (streak?.risk)
     alerts.push({
       time: streak.start,
@@ -433,7 +477,7 @@ function snapshot(u, scope) {
       roomReleaseVersion: (manager || unlocked) ? roomReleasedAt || 0 : 0,
       count: r.base + players.length * r.size,
       teams:
-        manager || worker || reg
+        manager || worker || (reg && !r.quickFree)
           ? players.map((p) => ({
               slot: p.slot,
               roster: p.roster || [{ gameId: p.gameId, uid: p.uid }],
@@ -458,7 +502,7 @@ function snapshot(u, scope) {
     mailEnabled: Mail.ready(),
     stage: false,
     paytm: null,
-    freeLaunch:Free.enabled, community:Free.stats(s,online), channelFeed:Feed.channel(),
+    serverNow:now(), traffic:own?{today:indiaDay(),days:traffic}:undefined, freeLaunch:Free.enabled, community:Free.stats(s,online), channelFeed:Feed.channel(),
     adReport:own?Feed.report():undefined,
     manualPayments,
     testFunds: manualPayments && u ? Manual.balance(s, u.id) : 0,
@@ -981,6 +1025,7 @@ function act(b, u, session, res, state = currentState()) {
     const cap = num("cap", 2, m[1]);
     const startIn = b.startIn === undefined ? null : Number(b.startIn);
     if (startIn !== null) check([5,10,20,30,60,120,180,240,300].includes(startIn), "Choose a start time between 5 minutes and 5 hours");
+    if(Free.enabled)check(startIn!==null,"Select a start time");
     const date = startIn === null ? Date.parse(str("date")) : now() + startIn * 60000;
     check(
       cap % m[2] === 0 && cap >= m[2] * 2 && date > now() - 60000,
@@ -1007,15 +1052,15 @@ function act(b, u, session, res, state = currentState()) {
       id: previous ? previous.id : id(),
       announcementOnly,
       podium,
-      title: str("title", 70),
+      title: Free.enabled && !b.title ? (u.name+" · "+game).slice(0,70):str("title", 70),
       host: u.id,
       game,
       mode,
-      size: m[2],
+      quickFree:Free.enabled, size:Free.enabled?1:m[2],
       cap,
       date,
       fee: num("fee", 0, 10000),
-      rules: str("rules", 800),
+      rules: Free.enabled?"Mobile only · Fair play · One entry per player":str("rules", 800),
       // Old API clients can still create a legacy event; new events use private split credentials.
       ...(startIn === null && b.secret ? {secret: str("secret",120,true)} :
         {roomAccessVersion:2, roomId:"", roomPassword:"", roomReleasedAt:0}),
@@ -1038,9 +1083,13 @@ function act(b, u, session, res, state = currentState()) {
       video = vid(str("url", 300)),
       title = str("title");
     check(Object.hasOwn(games, game));
+    if(Free.enabled){
+      check(host && LiveCheck.current(video),"Only verified live streams are allowed.");
+      check(!s.streams.some(x=>x.video===video&&x.host!==u.id&&x.liveChecked),"Already listed by another host");
+    }
     s.streams = s.streams.filter((v) => v.host !== u.id);
     const live = {
-      id: id(),
+      liveChecked:Free.enabled, id: id(),
       host: u.id,
       title,
       game,
@@ -1303,6 +1352,7 @@ const server = http.createServer(async (req, res) => {
       return res.end();
     }
     if (req.method === "GET") {
+      if(Free.enabled&&["/","/app","/index.html"].includes(path))countVisit(req,res);
       if(path==="/" && !/[?&](ref|verified|tournament|invite|code|error|google)=/.test(req.url)) return Ads.home(res,s,online);
       if (Ads.serve(path, res, s)) return;
       if (["/admin","/owner","/staff","/creator","/app","/index.html"].includes(path))res.setHeader("X-Robots-Tag","noindex");
@@ -1396,8 +1446,15 @@ const server = http.createServer(async (req, res) => {
       raw += chunk;
       check(raw.length < 2250000, "Attachment too large");
     }
+    const body=JSON.parse(raw);
+    if(Free.enabled && body.action==="stream"){
+      const session=req.headers.cookie?.match(/(?:^|; )ap=([a-f0-9]+)/)?.[1], t=sessions.get(session);
+      check(t && now()-t.time<=28800000,"Sign in first");
+      await LiveCheck.publish(s.users.find(x=>x.id===t.user),vid(String(body.url).trim()));
+    }
     return await exclusive(async () => {
-    let b = JSON.parse(raw),
+    if(Free.enabled)expireRooms();
+    let b = body,
       session = req.headers.cookie?.match(/(?:^|; )ap=([a-f0-9]+)/)?.[1],
       t = sessions.get(session);
     if (t && now() - t.time > 28800000) sessions.delete(session);
@@ -1585,7 +1642,7 @@ server.once("listening", () => {
   port = server.address().port;
   root = origin || "http://127.0.0.1:" + port;
   const notifyStreaks = Streak.scheduler(
-    () => s,
+    () => Free.enabled?{...s,users:s.users.filter(x=>x.role==="creator")}:s,
     () => write.run(JSON.stringify(s)),
   );
   const run = () =>

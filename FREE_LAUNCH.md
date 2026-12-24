@@ -1,3 +1,5 @@
+Read CREATOR-START.md first for the current free creator release. It supersedes earlier tournament, reward and live stream instructions.
+
 For this AdSense release follow ADSENSE-DEPLOY.md first. Earlier partial file lists do not include the ad changes.
 
 # ArenaPass 6.1 • Free community
@@ -13,9 +15,9 @@ For this AdSense release follow ADSENSE-DEPLOY.md first. Earlier partial file li
 
 ## Test before sharing
 
-- Register two test players with separate emails, one using the other's invite link. Confirm 10 coins on first login each IST calendar day, with no repeat credit. Existing weekly, native guide and first-registration coin bonuses remain. No ad or YouTube rewards.
-- Owner or verified creator creates a free match. Register players using distinct UIDs. Release room access to booked players. After play set Completed. Within 24 hours open Past tournaments, select the winner, tick other slots that actually played and submit. An authorized host, owner or assigned reviewer checks results and clicks Verify winner. The winning booking account gets 50 coins once. No full-room requirement or result image. Attendance relies on host honesty. Disputes go through Contact. Optional support attachments are separate.
-- Each invite pays 50 coins once after 30 distinct active days and 10 confirmed free matches by the invited booking account. No retroactive re-award of older paid referrals. Active player count uses distinct enabled member/creator accounts with a recorded day in the last 30 IST dates. Online counts signed-in accounts seen within a minute.
+- Members earn no new coins. Approved creators keep daily and qualified referral points.
+- Create a match, join with a game name and UID and share access before the countdown ends. No image is needed.
+- Confirm 50 coins for the eligible creator after independent approval. See CREATOR-START.md for details.
 - Payments, memberships, paid rooms, VIP, promotions, conversion and payouts stay blocked. Old records are retained. 1,000 coins is a points milestone. Payouts require separate development and review after 10,000 active players. No exchange rate or withdrawal is promised.
 - Before any giveaway publish eligibility, dates, selection and prize distribution. The 10,000 INR is a planned total. Keep subscribing and following optional.
 
