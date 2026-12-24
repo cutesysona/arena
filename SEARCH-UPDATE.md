@@ -1,3 +1,5 @@
+For this AdSense release follow ADSENSE-DEPLOY.md first. Earlier partial file lists do not include the ad changes.
+
 # ArenaPass · Cutesy Sona FF search update
 
 This is the complete Community 6.1 application, with the original YouTube tab. Use the existing Render service, storage and account scope. No database migration or DNS changes are needed. Keep API keys, .env and backups out of GitHub.

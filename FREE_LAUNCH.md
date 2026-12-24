@@ -1,3 +1,5 @@
+For this AdSense release follow ADSENSE-DEPLOY.md first. Earlier partial file lists do not include the ad changes.
+
 # ArenaPass 6.1 • Free community
 
 ## Protect existing accounts first

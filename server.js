@@ -1362,6 +1362,7 @@ const server = http.createServer(async (req, res) => {
         input.on("error", () => res.destroy());
         return input.pipe(res);
       }
+      if (file === "/index.html") return res.end(Ads.appHTML(req,res));
       const bytes = fs.readFileSync("public" + file);
       return res.end(bytes);
     }

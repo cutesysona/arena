@@ -1,7 +1,7 @@
 const assert = require("node:assert/strict"), fs=require("node:fs"), os=require("node:os"), path=require("node:path");
 const {spawn,spawnSync}=require("node:child_process"),{once}=require("node:events");
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),"ap-beta-")),origin="https://beta.example.test";
-const env={...process.env,ADSENSE_CLIENT:"ca-pub-4452420538906749",ADSENSE_ENABLED:"1",ADSENSE_SLOT:"",PORT:"0",ARENA_LIVE:"1",ARENA_SANDBOX:"1",ARENA_PUBLIC_TEST:"1",PAYTM_MODE:"off",ARENA_TEST_FIXTURES:"0",ARENA_DATA_DIR:dir,ARENA_REQUIRE_EXISTING_DB:"0",ARENA_URL:origin,OWNER_PASSWORD:"PrivateOwnerTest53!",PILOT_PASSWORD:"OldPrivatePreview53!",RESEND_API_KEY:"",YOUTUBE_API_KEY:"",GOOGLE_CLIENT_ID:"",GOOGLE_CLIENT_SECRET:""};
+const env={...process.env,ADSENSE_CLIENT:"ca-pub-4452420538906749",ADSENSE_ENABLED:"1",ADSENSE_SLOT:"",ADSENSE_APP_SLOT:"1234567890",ADSENSE_APP_EXCLUDED:"1",PORT:"0",ARENA_LIVE:"1",ARENA_SANDBOX:"1",ARENA_PUBLIC_TEST:"1",PAYTM_MODE:"off",ARENA_TEST_FIXTURES:"0",ARENA_DATA_DIR:dir,ARENA_REQUIRE_EXISTING_DB:"0",ARENA_URL:origin,OWNER_PASSWORD:"PrivateOwnerTest53!",PILOT_PASSWORD:"OldPrivatePreview53!",RESEND_API_KEY:"",YOUTUBE_API_KEY:"",GOOGLE_CLIENT_ID:"",GOOGLE_CLIENT_SECRET:""};
 let child;
 async function run(){
  const fail=spawnSync(process.execPath,["server.js"],{env:{...env,ARENA_SANDBOX:"0"},timeout:4000});
@@ -41,7 +41,10 @@ async function run(){
    assert(r.headers.get("content-security-policy").includes("'nonce-"+html.match(/nonce="([^"]+)"/)[1]+"'"));
    assert(!html.includes("data-ad-slot"));
  }
- for(const path of ["/app","/index.html","/staff","/admin","/creator","/owner","/?ref=testing","/privacy"]){
+ const appSource=await page.text();
+ assert.equal((appSource.match(/adsbygoogle\.js/g)||[]).length,1);
+ assert(appSource.split("</head>")[0].includes('name="arena-home-slot" content="1234567890"'));
+ for(const path of ["/index.html","/staff","/admin","/creator","/owner","/?ref=testing","/app?browse=support","/app?verified=1"]){
    assert(!(await (await fetch(base+path)).text()).includes("adsbygoogle"));
  }
  assert.equal((await (await fetch(base+"/ads.txt")).text()).trim(),"google.com, pub-4452420538906749, DIRECT, f08c47fec0942fa0");
@@ -53,9 +56,11 @@ async function run(){
    assert.equal(response.status,200,path);
    const body=await response.text();
    assert(body.includes("<h1>") && body.includes('href="/privacy#choices"'));
-   assert(!body.includes("adsbygoogle"),path);
+   assert.equal((body.split("</head>")[0].match(/adsbygoogle\.js/g)||[]).length,path==="/results"?0:1,path);
+   assert(body.includes('name="google-adsense-account"'));
+   if(path==="/privacy")assert(body.includes("preferences.js"));
  }
- for(const path of ["/","/play-guide"]){
+ for(const path of ["/","/play-guide","/app",...paths]){
    const html=await (await fetch(base+path,{headers:{Cookie:"other=1; ap_ads=off"}})).text();
    assert(!html.includes("adsbygoogle"));
  }
