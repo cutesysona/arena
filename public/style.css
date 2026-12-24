@@ -2567,3 +2567,5 @@ form[data-act="playerInfo"] .apMember input{padding-inline:10px}
 [data-mode="dark"] #signupError{background:#351620;color:#ffa6b1;border-color:#db526b}
 #signupError:focus{outline:2px solid currentColor;outline-offset:2px}
 .recoveryLinks{margin-top:18px;justify-content:space-between;flex-wrap:wrap} [data-act="login"] [data-a="forgot"]{justify-self:end;padding:6px 0}
+
+#homeAdvertisement{margin:48px auto;clear:both;text-align:center;max-width:100%;min-width:0}#homeAdvertisement small{display:block;margin-bottom:12px}#homeAdvertisement:has(ins[data-ad-status="unfilled"]){display:none}

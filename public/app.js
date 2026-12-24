@@ -179,6 +179,7 @@ function pop(title, body, wide = false) {
   delete modal.dataset.openRoom;
   modal.className = wide ? "wide" : "";
   modal.innerHTML = `<div class="between dialogHead"><h2>${E(title)}</h2>${btn("", "close", "", "circle", "x")}</div><div class="box"><div class="error"></div>${body}</div>`;
+  document.getElementById("homeAdvertisement")?.remove();
   modal.showModal();
   modal.scrollTop = 0;
   icons();
@@ -462,10 +463,34 @@ function render() {
  ${me ? btn(avatar(me) + "<span>" + E(me.name) + "</span>" + i("chevron-down"), "account", "", "profile row") : btn("Sign in", "login", "", "btn primary", "user")}</header>
  <main><div class="content">${data.manualPayments ? hint("Sandbox · Owner-approved test credits only. No real payments or withdrawals.") : ""}<div id="streakSlot" aria-live="polite"></div><div id="body"></div><footer class="between wrap">ArenaPass · v6.1.0 ${view === "public" ? go("Contact support", "Contact", "plain") : btn("Back to website", "public", "", "plain")}</footer></div></main>${view==="public"||view==="creator"?helpLauncher():""}`;
   body();
+  mountHomeAdvertisement();
   if (tab === "Home" && view === "public") setTimeout(homeCampaign, 250);
   if (tab === "YouTube" && !ytLoaded && !ytBusy) loadYT();
 }
+// Keep the unit outside #body so timed data updates never refresh it.
+let homeAdRequested=false;
+function mountHomeAdvertisement(){
+  const slot=document.head.querySelector('meta[name="arena-home-slot"]')?.content;
+  const client=document.head.querySelector('meta[name="google-adsense-account"]')?.content;
+  if(homeAdRequested || !slot || !client || view!=="public" || tab!=="Home" || q ||
+    location.pathname!=="/app" || location.search || modal.open || !document.querySelector("#body .launch61")) return;
+  const block=document.createElement("section");
+  block.id="homeAdvertisement";
+  block.setAttribute("aria-label","Advertisement");
+  block.innerHTML='<small>Advertisement</small><ins class="adsbygoogle" style="display:block" data-ad-format="auto" data-full-width-responsive="true"></ins>';
+  const unit=block.querySelector("ins");
+  unit.dataset.adClient=client;
+  unit.dataset.adSlot=slot;
+  document.getElementById("body").after(block);
+  requestAnimationFrame(()=>{
+    if(!block.isConnected || !unit.offsetWidth || modal.open || homeAdRequested){block.remove();return}
+    homeAdRequested=true;
+    try{(window.adsbygoogle=window.adsbygoogle||[]).push({})}
+    catch{block.remove()}
+  });
+}
 function body() {
+  if(q || tab!=="Home" || view!=="public")document.getElementById("homeAdvertisement")?.remove();
   syncWarning();
   $("#body").innerHTML =
     (me &&
