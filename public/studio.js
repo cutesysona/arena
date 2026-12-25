@@ -86,17 +86,26 @@ const actionBtn = (title, action, r, p = "", cls = "btn") =>
   btn(title, "operate", [action, r.id, p].join(":"), cls);
 let draft = {};
 function roomAccessContent(r) {
+  if(r.status==="Cancelled")return hint("Match cancelled · "+E(r.review||"Registration closed"));
   if (!r.registration || r.registration.dq || closed(r)) return hint("Room access is no longer available.");
   if (r.roomId && r.roomPassword)
-    return '<div class="roomAccessCard"><h3>Room access ready</h3>' +
+    return (r.quickFree&&r.status==="Open"?matchClock(r,"Match starts in"):"")+'<div class="roomAccessCard"><h3>Room access ready</h3>' +
       line("Room ID", '<strong class="roomValue">'+E(r.roomId)+'</strong>',btn("Copy ID","copyRoomId",r.id,"btn soft")) +
       line("Room password", '<strong class="roomValue">'+E(r.roomPassword)+'</strong>',btn("Copy password","copyRoomPassword",r.id,"btn soft")) +
       hint("Open the game, enter these details and join your assigned slot.")+'</div>';
   if (r.secret) return line("Legacy room ID & password", '<strong>'+E(r.secret)+'</strong>');
+  if(r.quickFree)return matchClock(r,"Waiting for room ID & password");
   return hint(r.roomAccessVersion===2 ? "Waiting for the host to publish the room details. You will receive a notification." :
     Date.now()<r.date-300000 ? "Legacy room unlocks "+date(r.date-300000) : "Waiting for the host");
 }
 function manageRoomAccess(r) {
+  if(r.quickFree){
+    if(r.status==="Live")return line("Room ID · "+E(r.roomId),"Password · "+E(r.roomPassword));
+    return matchClock(r,r.roomReleased?"Room shared · Starts in":"Share before the match starts")+
+      form("saveRoomAccess",grid(field("Room ID","roomId",r.roomId||"")+field("Room password","roomPassword",r.roomPassword||""),"two")+
+      hint("Only registered players can see these details."),r.roomReleased?"Update & notify players":"Share ID & password",r.id)+
+      btn("Copy invite link","inviteRoom",r.id,"btn full");
+  }
   const legacy = r.roomAccessVersion!==2 && r.secret;
   const parts = legacy && r.secret.split(/\s+pass(?:word)?\s*[:=]?\s*|\s+\/\s+/i);
   const rid = r.roomId || (parts?.length===2?parts[0]:"") || "";
@@ -118,12 +127,25 @@ function manageRoomAccess(r) {
 }
 function roomDialog(r, manage = false) {
   if (!r) return toast("Room unavailable");
+  if(r.quickFree && !manage && !closed(r)){
+    const state=bookingState(r),p=r.registration;
+    const intro=line(E(r.game)+" · "+E(r.mode),date(r.date)+" · "+E(person(r.host).name),tag("Free"))+meter("Players",r.count,r.cap);
+    const content=p?'<div id="playerRoomAccess">'+roomAccessContent(r)+'</div>'+line("Slot #"+p.slot,E(p.gameId)+" · "+E(p.uid),tag("Registered"))+talkBtn(r):
+      !state.open?hint(E(state.title)+" · "+E(state.text)):
+      !me?btn("Sign in to join","login","","btn primary"):
+      form("join",field("In-game name","gameId","","text",'required maxlength="45" autocomplete="off"')+
+        field("Game UID","uid","","text",'required maxlength="45" autocomplete="off"')+
+        hint("Mobile only · Your slot is automatic. No payment or screenshot."),"Join free",r.id);
+    pop(r.title,intro+content);
+    modal.dataset.openRoom=r.id;
+    return;
+  }
   const p = r.registration,
     ended = closed(r),
     t = team(r),
     past = r.status === "Completed",
     manager = manage && ["owner", "creator"].includes(view),
-    reviewer = manage && (["staff", "owner"].includes(view) || (view==="creator" && r.host===me?.id));
+    reviewer = manage && (["staff", "owner"].includes(view) || (!data.freeLaunch && view==="creator" && r.host===me?.id));
   let html =
     price(r) +
     (!manager && !reviewer && !p ? bookingPanel(r) : "") +
@@ -139,7 +161,7 @@ function roomDialog(r, manage = false) {
     talkBtn(r) +
     (!r.fee
       ? hint(
-          "First place earns 50 coins after verification. The booking account receives the award. No screenshot needed.",
+          "Free match · No uploads. Eligible creators get 50 coins after independent result review.",
         )
       : "") +
     line(
@@ -152,11 +174,13 @@ function roomDialog(r, manage = false) {
       r.count / t,
       r.cap / t,
     ) +
-    rosterList(r) +
+    (r.quickFree&&manager&&!ended?"":rosterList(r)) +
     line("Hosted by · "+E(person(r.host).name), E(r.rules)) +
     hint(
       "Mobile only · No PC or emulator. The host checks game IDs and fair play.",
     );
+  if(r.quickFree && manager && !ended)html=line(E(r.mode),date(r.date),tag("Free"))+meter("Registered",r.count,r.cap);
+  if(r.quickFree && r.status==="Cancelled" && r.review)html=hint(E(r.review))+html;
   if (r.announcementOnly) html += hint("Public announcement. No registration fee collected or prize promised.");
   if(r.podium)html+=line("Podium · 70% of booked entry credits","First / second / third · "+r.podium.join("% / ")+"%. No kill bonus. Submit your screenshot within 30 minutes. Unfilled shares are unallocated. Test credits only.");
   else if (r.fee && !r.announcementOnly)
@@ -183,7 +207,7 @@ function roomDialog(r, manage = false) {
         sel(
             "Status",
             "status",
-            r.status === "Live"
+            r.quickFree && r.status==="Open" ? ["Open","Cancelled"] : r.status === "Live"
               ? ["Live", "Completed", "Cancelled"]
               : ["Open", "Live", "Completed", "Cancelled"],
             r.status,
@@ -191,6 +215,7 @@ function roomDialog(r, manage = false) {
         "Update match",
         r.id,
       );
+    if (manager && r.quickFree && !ended)html+=talkBtn(r);
     if (manager && r.fee && !ended && !r.announcementOnly)
       html += hint(
         "VIP · " +
@@ -238,7 +263,7 @@ function roomDialog(r, manage = false) {
         html +=
           actionBtn("Request details", "requestInfo", r, r.host) +
           actionBtn(
-            "Verify winner · 50 coins",
+            "Verify match result",
             "winner",
             r,
             r.report.user,
@@ -275,7 +300,7 @@ function roomDialog(r, manage = false) {
           );
     }
     html +=
-      section("Player verification", "users") +
+      (r.quickFree&&!r.players.length?"":section(r.quickFree?"Players":"Player verification", "users")) +
       r.players
         .map((x) => {
           let buttons = "";
@@ -315,9 +340,7 @@ function roomDialog(r, manage = false) {
               "#" + x.slot + " · " + E(x.gameId) + " · " + E(x.uid),
               E(person(x.user).name) +
                 " · " +
-                E(x.method) +
-                " " +
-                E(x.receipt) +
+                (r.quickFree?"Free":E(x.method)+" "+E(x.receipt)) +
                 (x.checked ? " ✓" : "") +
                 (x.pass ? " · VIP refunded" : "") +
                 (x.dq ? " · DQ " + E(x.dq) : "") +
@@ -338,7 +361,7 @@ function roomDialog(r, manage = false) {
         .join("");
   } else if (p) {
     html +=
-      steps(3) +
+      (r.quickFree?"":steps(3)) +
       line(
         "Slot #" + p.slot + (t > 1 ? " · Captain" : ""),
         E(p.gameId) + " · " + E(p.uid),
@@ -346,7 +369,7 @@ function roomDialog(r, manage = false) {
       );
     if (p.prize) {
       const award=p.prize.coins ? p.prize.coins+" coins added to Rewards" :
-        p.prize.paise ? money(p.prize.paise/100)+(p.prize.manual?" added to test credits":" added to demo wallet") : "No prize earned";
+        p.prize.paise ? money(p.prize.paise/100)+(p.prize.manual?" added to test credits":" added to demo wallet") : "Result verified";
       html += '<div class="prizeCard"><strong>'+(p.place===1?"🏆 Congratulations! You won!":"Results verified")+'</strong><p>In-game position #'+p.place+' · '+award+'</p><small>'+date(p.prize.time)+(p.prize.reference?' · Ref '+E(p.prize.reference.slice(0,12)):'')+'</small></div>';
     }
     if (p.dq) html += hint("Disqualified · " + E(p.dq));
@@ -1274,7 +1297,7 @@ async function extraClick(a, k, target) {
       if (!me) return auth();
       return pop(
         "Share a live broadcast",
-        form(
+        liveGuide()+form(
           "stream",
           field("Title", "title") +
             sel("Game", "game", Object.keys(data.games)) +
@@ -1319,7 +1342,7 @@ function nativePage() {
         )
       : "") +
     hint(
-      "Earn 10 coins once a day for three hours of Arena video playback or ten quick guide completions in Rewards. Sponsor breaks and YouTube playback do not count.",
+      "Only eligible creators earn coins. YouTube viewing and advertisements do not earn coins.",
     ) +
     section("Video library", "video") +
     grid(
@@ -1602,7 +1625,7 @@ function talkBtn(r) {
       "btn primary",
       "message-circle",
     ) +
-    "<small>Private · Text, voice notes and screenshots</small></div>"
+    (r.quickFree?"<small>Private · No upload required</small></div>":"<small>Private · Text, voice notes and screenshots</small></div>")
   );
 }
 function openTalk(id) {

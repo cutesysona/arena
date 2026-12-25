@@ -94,6 +94,7 @@ function personalHelp(question,hi){
    const say=k=>helpTopics[k][hi?1:2];
    if(/refer|रेफर/.test(q)&&!/copy|link|code/.test(q))return say("refRule")+" "+(data.referrals||[]).slice(0,4).map(v=>v.name+" · "+v.days+"/30 days · "+v.matches+"/10 matches"+(v.credited?" ✓":"")).join(" / ");
    if(/payment|paisa|paise|withdraw|wallet|balance|paytm|cash|पैसे|पेमेंट/.test(q))return (me?data.finance.points+" coins. ":"")+say("funds");
+   if(me?.role!=="creator" && /coin|reward|कॉइन/.test(q))return hi?"Sirf eligible creators ko coins milte hain. Free match ke liye screenshot nahi chahiye.":"Only eligible creators earn coins. Free matches need no screenshot.";
    if(/daily|login coin|coin|कॉइन/.test(q)&&!/winner|prize|ref|jeet/.test(q))return (me?data.finance.points+" coins · "+(me.days?.includes(data.today)?"✓ ":""):"")+(hi?"Har din pehle login par 10 coins milte hain. Rewards → Activity mein check karein. Din midnight IST par badalta hai.":"First login each day earns 10 coins. Check Rewards → Activity. Days reset at midnight IST.");
    if(/room id|room password|room pass|रूम/.test(q))return say("room")+" "+data.rooms.filter(r=>r.joined&&!closed(r)).slice(0,3).map(r=>r.title+" · "+(r.roomReleased?(hi?"Ready hai":"Ready"):(hi?"Host release baaki hai":"Awaiting release"))).join(" / ");
    if(/forgot|reset|bhul|भूल/.test(q))return say("forgot");
@@ -129,7 +130,7 @@ function personalHelp(question,hi){
    else if(p.dq)msg=hi?"Entry disqualify hui. Contact se review maangein.":"Disqualified. Contact support to appeal.";
    else if(p.prize?.coins)msg=p.prize.coins+" coins · Rewards";
    else if(p.prize?.paise)msg=money(p.prize.paise/100)+(hi?" simulated credit mila. Real cash nahi.":" simulated credit. No real cash payout.");
-   else if(r.verified)msg=r.winner===me.id?"Winner · Check Rewards":(hi?"Aapka slot winner nahi hai. Galti ho toh Message team chunein.":"Another slot won. Contact the team if this looks wrong.");
+   else if(r.verified)msg=r.winner===me.id?"Winner · Result verified":(hi?"Aapka slot winner nahi hai. Galti ho toh Message team chunein.":"Another slot won. Contact the team if this looks wrong.");
    else if(r.needsProof)msg=hi?"Screenshot bhejein. Deadline ":"Upload your screenshot by ",msg+=date(r.finished+1800000);
    else if(r.fee&&!p.proof)msg=hi?"Screenshot nahi mila. Contact se help lein.":"No evidence on file. Contact support.";
    else msg=hi?"Result verification baaki hai.":"Awaiting result verification.";
@@ -181,7 +182,7 @@ document.addEventListener("click",e=>{
  }
 });
 Object.entries({
- booking:"टूर्नामेंट्स में ओपन मैच चुनें। बुक स्लॉट दबाकर स्लॉट, गेम का नाम और यू आई डी कन्फर्म करें।",
+ booking:"टूर्नामेंट्स में ओपन मैच चुनें। गेम का नाम और यू आई डी लिखें और जॉइन फ्री दबाएँ।",
  funds:"अभी सभी मैच फ्री हैं। कॉइन की नकद कीमत नहीं है। पैसे मत भेजें।",
  room:"माय टूर्नामेंट्स में अपना मैच खोलें। होस्ट के रिलीज़ करने के बाद रूम आई डी और पासवर्ड अलग अलग कॉपी करें।",
  video:"यूट्यूब में वीडियो या चैनल का नाम लिखें। माइक के लिए हिंदी या इंग्लिश चुनें और माइक्रोफ़ोन की अनुमति दें।",

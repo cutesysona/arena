@@ -2569,3 +2569,6 @@ form[data-act="playerInfo"] .apMember input{padding-inline:10px}
 .recoveryLinks{margin-top:18px;justify-content:space-between;flex-wrap:wrap} [data-act="login"] [data-a="forgot"]{justify-self:end;padding:6px 0}
 
 #homeAdvertisement{margin:48px auto;clear:both;text-align:center;max-width:100%;min-width:0}#homeAdvertisement small{display:block;margin-bottom:12px}#homeAdvertisement:has(ins[data-ad-status="unfilled"]){display:none}
+.matchClock{display:grid;justify-items:center;text-align:center;gap:6px;padding:22px 10px;margin:14px 0;border-radius:18px;border:1px solid #9572ee77;background:linear-gradient(125deg,#834cff24,#1bc9c412)}
+.matchClock strong{font:800 clamp(38px,10vw,62px)/1.1 system-ui;letter-spacing:.025em;font-variant-numeric:tabular-nums}
+.matchClock small{opacity:.82}details.roomAccessCard summary{cursor:pointer;font-weight:650}

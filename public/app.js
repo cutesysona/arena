@@ -84,6 +84,7 @@ const money = (n) =>
   "₹" + Number(n).toLocaleString("en-IN", { maximumFractionDigits: 2 });
 const date = (n) =>
   new Date(n).toLocaleString("en-IN", {
+    timeZone:"Asia/Kolkata", timeZoneName:"short",
     day: "numeric",
     month: "short",
     hour: "numeric",
@@ -225,7 +226,7 @@ async function api(action = "state", fields = {}, scope = scopeFor(view)) {
   const result = await r.json();
   if (result.error) throw Object.assign(Error(result.error), {signupCode:result.signupCode});
   if (["requestReset","finishReset"].includes(action)) return result;
-  data = result;
+  data = result; data.offset=(result.serverNow||Date.now())-Date.now();
   me = data.me;
   syncLiveAlerts(data);
 }
@@ -310,11 +311,11 @@ function auth(register = false, owner = false) {
             )
           : "") +
         (register
-          ? tick(
+          ? (data.freeLaunch?"":tick(
               "reminders",
               "Email me if my streak is at risk after 7 days",
               false,
-            ) + '<div id="signupError" role="alert" tabindex="-1"></div>'
+            )) + '<div id="signupError" role="alert" tabindex="-1"></div>'
           : owner ? "" : btn("Forgot password?","forgot","","plain")+'<div id="signupError" role="alert" tabindex="-1"></div>'),
       register ? "Create account" : owner ? "Access dashboard" : "Sign in",
     ) +
@@ -436,7 +437,7 @@ function render() {
     icons();
     return;
   }
-  const menu = paths[view]
+  const menu = paths[view].filter(([name])=>!data.freeLaunch || !(["Promotions","Withdrawals","VIP passes","Payout queue"].includes(name)||name==="Rewards"&&me?.role!=="creator"))
     .map(([name, icon]) =>
       icon
         ? go(
@@ -506,7 +507,7 @@ function body() {
         )
       : "") +
     (!q && data.freeLaunch && tab==="Home"?launchBanner(data.channelFeed,data.community):"")+
-    (!q && data.freeLaunch && tab==="Overview" && view==="owner"?revenue61():"")+
+    (!q && data.freeLaunch && tab==="Overview" && view==="owner"?audiencePanel()+revenue61():"")+
     (q ? searchPage() : page());
   icons();
 }
@@ -541,7 +542,7 @@ function hero() {
   return `<section class="hero" style="--hero:url(/media/${r.art === "board" ? "3" : r.art}.webp)"><div>
  <div class="eyebrow">${i("trophy")} Featured tournament</div>
  <h1>${E(r.game)}<br><span>${E(r.title)}</span></h1>
- <div class="meta wrap"><span>${i("calendar-days")}${date(r.date)}</span><span>${i("users")}${r.cap} players</span><span>${i("ticket")}${r.fee ? "Paid · " + money(r.fee) + (r.announcementOnly ? " · Booking not open" : "") : closed(r) && r.verified && !r.winner ? "Free · No prize" : "Free · 50 coins for #1"}</span></div>
+ <div class="meta wrap"><span>${i("calendar-days")}${date(r.date)}</span><span>${i("users")}${r.cap} players</span><span>${i("ticket")}${r.fee ? "Paid · " + money(r.fee) + (r.announcementOnly ? " · Booking not open" : "") : closed(r) && r.verified && !r.winner ? "Free · No prize" : "Free entry"}</span></div>
  <div class="row wrap">${btn((r.joined ? "Registered" : bookingState(r).open ? (r.fee ? "Book test slot" : "Book free slot") : "View event") + i("arrow-right"), "room", r.id, "btn primary") || ""}${go("All tournaments", "Tournaments", "btn ghost")}</div></div>
  <div class="dots">${list
    .slice(0, 6)
@@ -568,7 +569,7 @@ function streamCard(v) {
  <div class="detail pad">${avatar(u)}<div><h3>${E(v.title)}</h3><span class="by">${E(u.name)}${["creator", "owner"].includes(u.role) ? i("badge-check", "verified") : ""}<i></i>${E(v.game)}</span></div></div></button>`;
 }
 function roomCard(r, manage = false) {
-  return `<button data-a="${manage ? "manage" : "room"}" data-key="${r.id}" class="card ${closed(r) ? "past" : ""}"><span class="shot">${photo(r)}<span class="status">${r.host === "host" ? "Official" : "Creator room"}</span><span class="views">${r.fee ? "Paid · " + money(r.fee) : closed(r) && r.verified && !r.winner ? "Free · No prize" : "Free · 50 coins for #1"}</span></span>
+  return `<button data-a="${manage ? "manage" : "room"}" data-key="${r.id}" class="card ${closed(r) ? "past" : ""}"><span class="shot">${photo(r)}<span class="status">${r.host === "host" ? "Official" : "Creator room"}</span><span class="views">${r.fee ? "Paid · " + money(r.fee) : closed(r) && r.verified && !r.winner ? "Free · No prize" : "Free entry"}</span></span>
  <div class="pad"><div class="between"><h3>${E(r.title)}</h3>${tag(closed(r) ? "Closed" : r.joined ? "Joined" : r.announcementOnly ? "Announced" : r.status)}</div><p>${E(r.game)} · ${E(r.mode)}</p><div class="between"><small>${date(r.date)}</small><small>${r.size > 1 ? r.count / r.size + "/" + r.cap / r.size + " teams" : r.count + "/" + r.cap + " players"}</small></div><div class="progress"><div style="width:${(100 * r.count) / r.cap}%"></div></div></div></button>`;
 }
 const follows = (c) => me?.follows?.includes(c.id);
@@ -670,7 +671,7 @@ function personalFilters(r){
 function personalMatches(){
  const list=data.rooms.filter(r=>r.joined&&r.registration);
  const rows=list.filter(r=>personalFilters(r).includes(filter)&&match(r.game,r.title,r.mode));
- return head("My tournaments",list.length+" registrations · Your match history and rewards",go("Find a match","Tournaments"))+
+ return head("My tournaments",list.length+" registrations · Your matches and results",go("Find a match","Tournaments"))+
  choices(["All","Upcoming","Registered","Live","Completed","Results pending","Won","Lost","Cancelled","Prize pending","Reward credited","Free",...new Set(list.map(r=>r.game))])+
  grid(rows.map(r=>{
    const p=r.registration;
@@ -679,6 +680,7 @@ function personalMatches(){
  }).join("")||empty(list.length?"No matches for this filter. Select All or clear search.":"Book a slot to see it here."));
 }
 function page() {
+  if(data.freeLaunch && tab==="Revenue" && view==="creator")return creatorSummary();
   if(data.freeLaunch&&["Withdrawals","Finance","Payout queue","Revenue","Promotions","VIP passes"].includes(tab))return upcoming61();
   const special = newPage();
   if (special !== undefined) return special;
@@ -1108,14 +1110,10 @@ function management() {
                     "Share a public broadcast",
                     go("Manage", "Streaming"),
                   ) +
+                    line("Free tournaments","Room ID, password and results",go("Manage","My rooms"))+
                     line(
-                      "VIP passes",
-                      passes.length + "/20 this month",
-                      go("Issue", "VIP passes"),
-                    ) +
-                    line(
-                      "Payment history",
-                      "View your share",
+                      "Creator activity",
+                      "Live audience and creator coins",
                       go("View", "Revenue"),
                     ),
             ),
@@ -1216,7 +1214,7 @@ function management() {
     case "Broadcasts":
     case "Streaming":
       return (
-        h() +
+        h() + liveGuide() +
         grid(
           panel(
             "Stream on ArenaPass",
@@ -1227,7 +1225,7 @@ function management() {
                 field("Public YouTube Live URL", "url", "", "url") +
                 sel("Video format", "format", ["Landscape", "Portrait"]) +
                 hint(
-                  "Start your stream on YouTube first. Publishing replaces your current listing and displays the same video here with separate chat.",
+                  "Go live on your approved YouTube channel first. Publishing replaces your current listing and displays the same video here with separate chat.",
                 ),
               "Go live & notify everyone",
             ),
@@ -1295,6 +1293,16 @@ function createRoom() {
       ),
     );
   const starts = [5,10,20,30,60,120,180,240,300];
+  if(data.freeLaunch){
+    pop("New free tournament",form("create",
+      '<label>Start in<select name="startIn">'+starts.map(n=>'<option value="'+n+'">'+(n<60?n+' minutes':n/60+' hr')+'</option>').join("")+'</select></label>'+
+      sel("Game","game",Object.keys(data.games))+'<div id="mode"></div>'+
+      field("Players","cap",48,"number")+
+      '<input type="hidden" name="fee" value="0"><input type="hidden" name="entry" value="Free">'+
+      hint("₹0 entry · Each player joins individually. Share the room ID and password before the timer ends or the match will be cancelled."),
+      "Create free match"));
+    return updateModes();
+  }
   pop(
     "Create tournament",
     form(
@@ -1466,7 +1474,7 @@ document.addEventListener("submit", async (e) => {
     return;
   const act = a === "chat" && b.amount && b.amount !== "Off" ? "tip" : a;
   if (a === "playerInfo") return checkout(b);
-  if (a === "join") Object.assign(b, draft);
+  if (a === "join" && !room(b.id)?.quickFree) Object.assign(b, draft);
   const submit = f.querySelector("button:not([type=button])");
   submit.disabled = true;
   try {
@@ -1518,7 +1526,7 @@ document.addEventListener("submit", async (e) => {
     if (a === "saveRoomAccess" || a === "releaseRoomAccess") {
       render();
       roomDialog(room(b.id), true);
-      return toast(a === "saveRoomAccess" ? "Room details saved" : "Room access published. Registered players notified.");
+      return toast(room(b.id)?.quickFree?"Room shared with registered players":a === "saveRoomAccess" ? "Room details saved" : "Room access published. Registered players notified.");
     }
     if (a === "manage" || a === "report" || a === "proof") {
       render();
@@ -1546,6 +1554,7 @@ document.addEventListener("submit", async (e) => {
     }
     if (a === "create") {
       navigate(view === "owner" ? "All tournaments" : "My rooms");
+      if(data.freeLaunch)return roomDialog(data.rooms.find(r=>r.host===me.id && r.quickFree && r.status==="Open"),true);
       return toast(
         b.entry === "Paid" && !data.tournamentTest
           ? "Tournament published · paid booking not open"
@@ -2094,7 +2103,7 @@ async function start() {
     try {
       const stateKey = () =>
         JSON.stringify([
-          data.streak,data.channelFeed,data.adReport,data.referrals,
+          data.traffic,data.streak,data.channelFeed,data.adReport,data.referrals,
           data.ads,
           data.posts,
           data.tasks,
@@ -2139,7 +2148,7 @@ async function start() {
       if (modal.open && modal.dataset.openRoom && $("#playerRoomAccess")) {
         const r=room(modal.dataset.openRoom), access=$("#playerRoomAccess");
         const next=r ? roomAccessContent(r) : hint("Room unavailable.");
-        if (access.innerHTML !== next) {
+        if (!r?.quickFree || !access.querySelector("[data-match-clock]") || r.roomId || closed(r)) {
           access.innerHTML=next;
           icons();
         }
@@ -2183,6 +2192,8 @@ async function start() {
           "YouTube",
           "All tournaments",
           "My rooms",
+          "Revenue",
+          "My tournaments",
           "Verification",
           "Members",
           "Following",

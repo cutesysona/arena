@@ -177,6 +177,7 @@ function queuePage() {
   );
 }
 function pointsPage() {
+  if(data.freeLaunch&&me?.role!=="creator")return panel("Free play",hint("Join for free. Only approved creators earn coins."));
   const f = data.finance,
     streak = data.streak?.count || 0;
   return (
@@ -191,9 +192,9 @@ function pointsPage() {
     grid(
       stat("Tier", f.tier, "award") +
         stat("Daily streak", streak + " days", "flame") +
-        stat("Verified matches", data.rooms.filter(r=>r.registration?.played&&r.verified).length,"trophy"),
+        stat("Verified matches", data.rooms.filter(r=>r.host===me.id&&r.winner&&r.verified).length,"trophy"),
     ) +
-    meter("Coin goal · 20 first-place wins earn 1,000 coins", f.points, 1000) +
+    meter("Coin goal · 20 verified hosted matches earn 1,000 coins", f.points, 1000) +
     streakDays() +
     inviteBox() +
     reminderSettings() +
@@ -224,7 +225,7 @@ function pointsPage() {
           "Games & referrals" + explain("games"),
           line(
             "+50 coins",
-            "Winner of an official or creator free-entry tournament",
+            "Host a free tournament and get the result verified",
           ) +
             line(
               "+25 coins",

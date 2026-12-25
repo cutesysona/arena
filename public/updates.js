@@ -51,6 +51,7 @@ function streakDays() {
   );
 }
 function streamButton() {
+  if(data.freeLaunch&&!["owner","creator"].includes(me?.role))return "";
   const v = data.streams.find((x) => x.host === me?.id);
   return v
     ? btn("Stop live", "end", v.id, "btn primary")
